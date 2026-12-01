@@ -3017,6 +3017,8 @@ svg.pt.munch .pt-head{animation:ptMunch .26s ease-in-out infinite alternate;}
 .wk-rest b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;min-width:52px;}
 .wk-rest small{font-size:12px;color:var(--text-3);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .wk-rest button{border:none;background:var(--fill);color:var(--text);border-radius:100px;padding:8px 11px;font-size:13px;font-weight:700;}
+.wk-rest button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer;}
+.wk-rest .wr-x{min-width:38px;min-height:38px;padding:8px 12px;font-size:15px;}
 .wk-rest.done{box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 2px var(--green);}
 .wk-rest.done b{color:var(--green);}
 @media (min-width:1000px){ .wk-rest{bottom:24px;} }
@@ -17585,7 +17587,22 @@ function wkBeep(){
 }
 function wkRestEl(){
   let el = document.getElementById('wkRestPill');
-  if(!el){ el = document.createElement('div'); el.id = 'wkRestPill'; el.className = 'wk-rest'; el.setAttribute('role','timer'); document.body.appendChild(el); }
+  if(!el){
+    el = document.createElement('div'); el.id = 'wkRestPill'; el.className = 'wk-rest'; el.setAttribute('role','timer');
+    /* Built once: the buttons are never replaced, so a tap can't be lost when the timer ticks. */
+    el.innerHTML = `<b class="wr-t"></b><small class="wr-s"></small><button type="button" data-wr="-15">−15</button><button type="button" data-wr="15">+15</button><button type="button" class="wr-x" data-wr="x" aria-label="Close rest timer">✕</button>`;
+    let lastAct = 0;
+    const act = e=>{
+      const b = e.target.closest && e.target.closest('[data-wr]'); if(!b) return;
+      e.preventDefault(); e.stopPropagation();
+      if(Date.now() - lastAct < 350) return; lastAct = Date.now();
+      const a = b.getAttribute('data-wr');
+      if(a === 'x') wkRestStop(); else wkRestAdd(Number(a));
+    };
+    el.addEventListener('touchend', act, {passive:false});
+    el.addEventListener('click', act);
+    document.body.appendChild(el);
+  }
   return el;
 }
 function wkRestStart(sec, name){
@@ -17600,8 +17617,8 @@ function wkRestTick(){
   if(left <= -6){ wkRestStop(); return; }
   if(left<=0 && !wkRest.beeped){ wkRest.beeped = true; wkBeep(); try{ if(navigator.vibrate) navigator.vibrate([120,80,120]); }catch(e){} }
   el.classList.add('show'); el.classList.toggle('done', left<=0); document.body.classList.add('wk-resting');
-  el.innerHTML = `<b>${left>0 ? wkClock(left) : 'Go'}</b><small>${left>0 ? 'Rest'+(wkRest.name ? ' · '+escapeHtml(wkRest.name) : '') : 'Next set'}</small>
-    <button type="button" onclick="wkRestAdd(-15)">−15</button><button type="button" onclick="wkRestAdd(15)">+15</button><button type="button" onclick="wkRestStop()">✕</button>`;
+  el.querySelector('.wr-t').textContent = left>0 ? wkClock(left) : 'Go';
+  el.querySelector('.wr-s').textContent = left>0 ? 'Rest'+(wkRest.name ? ' · '+wkRest.name : '') : 'Next set';
 }
 setInterval(()=>{
   try{
