@@ -3187,30 +3187,16 @@ html.di-on #diHalo{display:block;}
 
 </head>
 <body>
-<div id="bootSplash" aria-hidden="true">
-<script>
-/* Match the loading screen to your theme before anything paints: read the
-   saved design, light/dark and accent straight from this device's copy. */
-(function(){
-  try{
-    var raw = localStorage.getItem('lifeos-state-v2-skills-fixed'); if(!raw) return;
-    var s = JSON.parse(raw), r = document.documentElement;
-    var dark = s.theme==='auto' ? (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) : s.theme==='dark';
-    r.setAttribute('data-theme', dark ? 'dark' : 'light');
-    var d = s.design || 'ember', simple = d==='simple' || String(d).indexOf('simple-')===0;
-    r.setAttribute('data-design', simple ? 'simple' : d);
-    if(simple) r.setAttribute('data-variant', d);
-    if(s.accent) r.style.setProperty('--accent', s.accent);
-  }catch(e){}
-})();
-</script>
-<style>
-/* ============ LOADING SCREEN (themed, real start-up steps) ============
-   The LifeOS mark draws in on a glass tile, then each line below is a real
-   step LifeOS does while it starts: open your data, sync with the cloud,
-   build today's routine, load the workout, check reminders, line up the next
-   catch-up. Each line spins while it works and ticks with what it found.
-   Shows for about 5 seconds, then dissolves into the Dashboard. */
+<style id="bootSplashCss">
+/* ============ LOADING SCREENS ============
+   Pick one in Settings › Display › Loading screen (state.splash = {style, len}):
+     steps   - each real start-up step spins, then ticks with what it found
+     dials   - four progress dials fill to today, this week, water and gym streak
+     stats   - your big numbers count up: streaks, week, what's left today
+     minimal - just the LifeOS mark drawing in
+     shuffle - a different one each time · off - no loading screen
+   All of them match your theme, last as long as you set (5 s default) and
+   dissolve into the Dashboard. Tap to skip. */
 #bootSplash{position:fixed;inset:0;z-index:2147483000;background:var(--bg,#0b0b0d);color:var(--text,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;font-family:var(--font,-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif);-webkit-font-smoothing:antialiased;padding:0 28px env(safe-area-inset-bottom,0px)}
 #bootSplash .bs-glow{position:absolute;left:50%;top:30%;width:120vmax;height:120vmax;transform:translate(-50%,-50%);background:radial-gradient(circle,color-mix(in srgb,var(--accent,#fff) 15%,transparent) 0,transparent 38%);animation:bsBreath 3.2s ease-in-out infinite;pointer-events:none}
 #bootSplash .bs-head{display:flex;flex-direction:column;align-items:center;position:relative}
@@ -3224,7 +3210,9 @@ html.di-on #diHalo{display:block;}
 #bootSplash .bs-name{margin-top:18px;font-size:24px;font-weight:700;letter-spacing:.01em;opacity:0;transform:translateY(8px);animation:bsUp .8s cubic-bezier(.16,1,.3,1) .4s forwards}
 #bootSplash .bs-name em{font-style:normal;color:var(--accent,#fff)}
 #bootSplash .bs-hi{margin-top:4px;font-size:14px;color:var(--text-3,rgba(255,255,255,.5));opacity:0;transform:translateY(6px);animation:bsUp .8s cubic-bezier(.16,1,.3,1) .55s forwards;text-align:center;min-height:18px;transition:color .3s}
-#bootSplash .bs-steps{position:relative;margin-top:30px;width:100%;max-width:340px;list-style:none;padding:0}
+#bootSplash .bs-body{position:relative;margin-top:30px;width:100%;max-width:340px}
+/* steps */
+#bootSplash .bs-steps{list-style:none;padding:0;margin:0}
 #bootSplash .bs-step{display:flex;align-items:center;gap:12px;padding:9px 2px;opacity:0;transform:translateY(8px);transition:opacity .45s cubic-bezier(.16,1,.3,1),transform .45s cubic-bezier(.16,1,.3,1)}
 #bootSplash .bs-step.in{opacity:1;transform:none}
 #bootSplash .bs-step + .bs-step{border-top:1px solid color-mix(in srgb,var(--text,#fff) 7%,transparent)}
@@ -3234,9 +3222,34 @@ html.di-on #diHalo{display:block;}
 #bootSplash .bs-step.ok .bs-ic::after{content:"";position:absolute;left:6.5px;top:3.5px;width:4px;height:8px;border:solid var(--accent-ink,var(--bg,#000));border-width:0 2px 2px 0;transform:rotate(45deg)}
 #bootSplash .bs-step.warn .bs-ic{background:color-mix(in srgb,var(--text,#fff) 22%,transparent)}
 #bootSplash .bs-tx{flex:1;min-width:0}
-#bootSplash .bs-t{display:block;font-size:14px;font-weight:600;color:var(--text,#fff)}
+#bootSplash .bs-t{display:block;font-size:14px;font-weight:600}
 #bootSplash .bs-step.run .bs-t{color:var(--text-2,rgba(255,255,255,.75))}
-#bootSplash .bs-d{display:block;font-size:12.5px;color:var(--text-3,rgba(255,255,255,.5));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:15px;transition:opacity .3s}
+#bootSplash .bs-d{display:block;font-size:12.5px;color:var(--text-3,rgba(255,255,255,.5));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:15px}
+/* dials */
+#bootSplash .bs-dials{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#bootSplash .bs-dial{position:relative;display:flex;flex-direction:column;align-items:center;padding:14px 8px 12px;border-radius:22px;background:color-mix(in srgb,var(--card,#1c1c1f) 80%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--text,#fff) 6%,transparent);opacity:0;transform:translateY(10px) scale(.96);transition:opacity .5s cubic-bezier(.16,1,.3,1),transform .5s cubic-bezier(.16,1,.3,1)}
+#bootSplash .bs-dial.in{opacity:1;transform:none}
+#bootSplash .bs-dial svg{width:96px;height:96px;transform:rotate(-90deg)}
+#bootSplash .bs-dial .tr{stroke:color-mix(in srgb,var(--text,#fff) 10%,transparent)}
+#bootSplash .bs-dial .fg{stroke:var(--accent,#fff);stroke-dasharray:251.3;stroke-dashoffset:251.3;transition:stroke-dashoffset 1.3s cubic-bezier(.22,1,.36,1);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent,#fff) 55%,transparent))}
+#bootSplash .bs-dial.wait .fg{stroke-dasharray:60 191.3;transition:none;animation:bsDialWait 1s linear infinite;transform-origin:50% 50%}
+#bootSplash .bs-dial .v{position:absolute;top:14px;left:0;right:0;height:96px;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#bootSplash .bs-dial .v small{font-size:12px;font-weight:600;color:var(--text-3,rgba(255,255,255,.5));margin-left:2px}
+#bootSplash .bs-dial .l{margin-top:8px;font-size:12.5px;font-weight:600;color:var(--text-2,rgba(255,255,255,.75))}
+#bootSplash .bs-dial .s{font-size:11.5px;color:var(--text-3,rgba(255,255,255,.5));min-height:14px}
+/* stats */
+#bootSplash .bs-stats{display:flex;flex-direction:column;gap:2px}
+#bootSplash .bs-stat{display:flex;align-items:baseline;gap:12px;padding:10px 4px;opacity:0;transform:translateX(-14px);transition:opacity .5s cubic-bezier(.16,1,.3,1),transform .5s cubic-bezier(.16,1,.3,1)}
+#bootSplash .bs-stat.in{opacity:1;transform:none}
+#bootSplash .bs-stat + .bs-stat{border-top:1px solid color-mix(in srgb,var(--text,#fff) 7%,transparent)}
+#bootSplash .bs-stat b{min-width:92px;text-align:right;font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums;color:var(--text,#fff)}
+#bootSplash .bs-stat b small{font-size:16px;font-weight:700;color:var(--accent,#fff);margin-left:1px}
+#bootSplash .bs-stat span{font-size:14px;color:var(--text-2,rgba(255,255,255,.75));line-height:1.3}
+/* minimal */
+#bootSplash.st-minimal .bs-tile{width:120px;height:120px;border-radius:33px}
+#bootSplash.st-minimal .bs-tile svg{width:78px;height:78px}
+#bootSplash.st-minimal .bs-name{font-size:30px}
+/* shared footer and exit */
 #bootSplash .bs-bar{position:absolute;left:50%;bottom:calc(46px + env(safe-area-inset-bottom,0px));width:120px;height:2px;margin-left:-60px;border-radius:2px;background:color-mix(in srgb,var(--text,#fff) 10%,transparent);overflow:hidden}
 #bootSplash .bs-bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:2px;background:var(--accent,#fff);transition:width .5s cubic-bezier(.4,0,.2,1)}
 #bootSplash .bs-skip{position:absolute;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom,0px));text-align:center;font-size:11px;color:var(--text-3,rgba(255,255,255,.4));letter-spacing:.04em;opacity:0;animation:bsFade .6s 2s forwards}
@@ -3246,6 +3259,7 @@ html.di-on #diHalo{display:block;}
 @keyframes bsUp{to{opacity:1;transform:none}}
 @keyframes bsFade{to{opacity:1}}
 @keyframes bsSpin{to{transform:rotate(360deg)}}
+@keyframes bsDialWait{to{stroke-dashoffset:-251.3}}
 @keyframes bsPop{0%{transform:scale(.4)}100%{transform:scale(1)}}
 @keyframes bsSheen{0%{transform:translateX(-80%)}60%,100%{transform:translateX(80%)}}
 @keyframes bsBreath{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}}
@@ -3253,133 +3267,224 @@ html.di-on #diHalo{display:block;}
 @keyframes bsOut{to{opacity:0;transform:scale(1.04);filter:blur(10px)}}
 @media (prefers-reduced-motion:reduce){#bootSplash *,#bootSplash *::after{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 </style>
-<div class="bs-glow"></div>
-<div class="bs-head">
-  <div class="bs-tile">
-    <svg viewBox="0 0 70 70" fill="none" stroke-linecap="round" stroke-linejoin="round">
-      <circle class="bs-track" cx="35" cy="35" r="30" stroke-width="6"/>
-      <circle class="bs-ring" id="bsRing" cx="35" cy="35" r="30" stroke-width="6"/>
-      <path class="bs-tick" d="M22 36.5l9 9 17-19" stroke-width="7"/>
-    </svg>
-  </div>
-  <div class="bs-name">Life<em>OS</em></div>
-  <div class="bs-hi" id="bsHi"></div>
-</div>
-<ul class="bs-steps" id="bsSteps"></ul>
-<div class="bs-bar"><i id="bsBar"></i></div>
-<div class="bs-skip">Tap to skip</div>
 <script>
-(function(){
-  var el = document.getElementById('bootSplash'), t0 = Date.now(), done = false;
-  var hr = new Date().getHours(), greet = (hr<12?'Good morning':hr<18?'Good afternoon':'Good evening') + ', Luke';
-  var hi = document.getElementById('bsHi'), list = document.getElementById('bsSteps'), bar = document.getElementById('bsBar'), ring = document.getElementById('bsRing');
-  try{ hi.textContent = greet; }catch(e){}
-  try{ document.querySelector('meta[name="theme-color"]').setAttribute('content', getComputedStyle(el).backgroundColor); }catch(e){}
+window.LifeSplash = (function(){
+  var STYLES = ['steps','dials','stats','minimal'];
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function S(){ try{ return (typeof state!=='undefined' && state) ? state : null; }catch(e){ return null; } }
   function appUp(){ try{ return !!(S() && document.querySelector('#page-dashboard > *')); }catch(e){ return false; } }
   function hm(t){ var m = /^(\d{1,2}):(\d{2})$/.exec(String(t||'')); return m ? (+m[1])*60 + (+m[2]) : null; }
   function clock(t){ try{ return fmtClockTime(t); }catch(e){ return t; } }
   function plural(n, w){ return n+' '+w+(n===1?'':'s'); }
+  function nowMin(){ var d = new Date(); return d.getHours()*60+d.getMinutes(); }
+  function safe(f, d){ try{ var v = f(); return v==null ? d : v; }catch(e){ return d; } }
+  function today(){ return safe(function(){ var E = getTodayRoutineEntries(); return {n:E.length, done:E.filter(function(e){ return e.item && e.item.done; }).length, next:(E.filter(function(e){ return e.item && !e.item.done; })[0]||{}).item}; }, {n:0, done:0}); }
+  function reqSum(id){ return safe(function(){ return dtReqSum(id); }, {got:0, goal:0}); }
+  function countUp(node, to, dec, ms){
+    var t0 = Date.now(); ms = ms || 1100;
+    (function f(){ var p = Math.min(1, (Date.now()-t0)/ms), e = 1-Math.pow(1-p,3), v = to*e; node.textContent = dec ? v.toFixed(dec) : String(Math.round(v)); if(p<1) requestAnimationFrame(f); })();
+  }
 
-  /* each step: title while running, then work() returns the line it shows
-     (or null to keep waiting); wait = how long it may keep waiting */
-  var STEPS = [
-    {t:'Opening your data', wait:4000, work:function(){
-      var s = S(); if(!s) return null;
-      var notes = (s.notes||[]).length, goals = (s.goals||[]).length;
-      return 'Loaded from this '+(/iphone/i.test(navigator.userAgent)?'iPhone':/ipad/i.test(navigator.userAgent)?'iPad':/mac/i.test(navigator.userAgent)?'Mac':'device')+' · '+plural(goals,'goal')+', '+plural(notes,'note');
-    }},
-    {t:'Syncing with the cloud', wait:3000, work:function(age){
-      var L = window.LifeSync; if(!L) return age > 1500 ? {d:'Using this device’s copy', warn:true} : null;
-      if(!L.signedIn) return age > 1200 ? {d:'Not signed in · using this device’s copy', warn:true} : null;
-      var st = L.status;
-      if(st==='synced') return 'Up to date across your devices';
-      if(st==='paused') return {d:'Auto sync is off · using this device’s copy', warn:true};
-      if(st==='offline') return {d:'Offline · will sync when you’re back online', warn:true};
-      if(st==='error' || st==='attention') return {d:'Couldn’t sync yet · trying again in the background', warn:true};
-      return age > 2600 ? {d:'Still syncing in the background', warn:true} : null;
-    }},
-    {t:'Building today’s routine', wait:2500, work:function(){
-      if(!appUp() || typeof getTodayRoutineEntries!=='function') return null;
-      if(typeof activeDayOff==='function' && activeDayOff()) return 'Day off today · nothing to tick';
-      var E = getTodayRoutineEntries(), now = new Date(), nm = now.getHours()*60+now.getMinutes();
-      var done = E.filter(function(e){ return e.item && e.item.done; }).length, next = null;
-      E.forEach(function(e){ var it = e.item; if(!next && it && !it.done) next = it; });
-      var nx = next ? ' · next: '+(typeof plainTitle==='function'?plainTitle(next.title):next.title)+(next.time?' '+clock(next.time):'') : ' · all done';
-      return plural(E.length,'task')+', '+done+' done'+nx;
-    }},
-    {t:'Loading your workout', wait:2000, work:function(){
-      if(!appUp()) return null;
-      try{
-        var p = typeof wkPlanFor==='function' ? wkPlanFor(todayISO()) : null, n = typeof wkStreak==='function' ? wkStreak() : null;
-        var a = p ? p.name+' today' : 'Rest day';
-        return a + (n!=null ? ' · '+n+'-day streak' : '');
-      }catch(e){ return 'Workout ready'; }
-    }},
-    {t:'Checking reminders', wait:1500, work:function(){
-      var s = S(); if(!s || typeof todayISO!=='function') return null;
-      var t = todayISO(), R = (s.reminders||[]).filter(function(r){ return !r.done && !r.dismissed && r.date && r.date <= t; });
-      var late = R.filter(function(r){ return r.date < t; }).length;
-      var l = s.todaysLists && s.todaysLists[t], L = l && l.items ? l.items.filter(function(x){ return !x.done; }).length : 0;
-      if(!R.length && !L) return 'Nothing due · Today’s List is clear';
-      return (R.length ? (R.length-late)+' due today'+(late?', '+late+' overdue':'') : 'No reminders due') + (L ? ' · '+L+' on Today’s List' : '');
-    }},
-    {t:'Lining up your catch-ups', wait:1500, work:function(){
-      if(!appUp() || typeof ciTimes!=='function') return null;
-      var T = ciTimes(), nm = new Date().getHours()*60+new Date().getMinutes(), dow = new Date().getDay();
-      var times = [T.a, T.b];
-      try{ (state.catchups||[]).forEach(function(c){ if(c.on!==false && (!c.days || !c.days.length || c.days.indexOf(dow)>-1)) times.push(c.time); }); }catch(e){}
-      var up = times.filter(function(x){ return hm(x)!=null && hm(x) > nm; }).sort(function(a,b){ return hm(a)-hm(b); });
-      var lock = false; try{ lock = !!(state.cuCfg && state.cuCfg.a && state.cuCfg.a.lock); }catch(e){}
-      return up.length ? 'Next catch-up at '+clock(up[0])+(lock?' · locked until ticked':'') : 'All of today’s catch-ups have opened';
-    }}
-  ];
-  var i = -1, stepAt = 0, MIN = 560;
-  STEPS.forEach(function(s, k){
-    var li = document.createElement('li'); li.className = 'bs-step';
-    li.innerHTML = '<span class="bs-ic"></span><span class="bs-tx"><span class="bs-t">'+esc(s.t)+'</span><span class="bs-d">&nbsp;</span></span>';
-    list.appendChild(li); s.li = li;
-  });
-  function progress(n){ var f = n/STEPS.length; if(bar) bar.style.width = Math.round(f*100)+'%'; if(ring) ring.style.strokeDashoffset = String(189*(1-f)); }
-  function start(k){ i = k; stepAt = Date.now(); var s = STEPS[k]; s.li.classList.add('in','run'); }
-  function finishStep(s, out){
-    var d = typeof out==='string' ? out : (out && out.d) || '';
-    s.li.classList.remove('run'); s.li.classList.add(out && out.warn ? 'warn' : 'ok');
-    s.li.querySelector('.bs-d').textContent = d;
+  /* ---- steps: real start-up work, each line ticks with what it found ---- */
+  function stepsStyle(){
+    var STEPS = [
+      {t:'Opening your data', wait:4000, work:function(){
+        var s = S(); if(!s) return null;
+        var dev = /iphone/i.test(navigator.userAgent)?'iPhone':/ipad/i.test(navigator.userAgent)?'iPad':/mac/i.test(navigator.userAgent)?'Mac':'device';
+        return 'Loaded from this '+dev+' · '+plural((s.goals||[]).length,'goal')+', '+plural((s.notes||[]).length,'note');
+      }},
+      {t:'Syncing with the cloud', wait:3000, work:function(age){
+        var L = window.LifeSync; if(!L) return age > 1500 ? {d:'Using this device’s copy', warn:true} : null;
+        if(!L.signedIn) return age > 1200 ? {d:'Not signed in · using this device’s copy', warn:true} : null;
+        var st = L.status;
+        if(st==='synced') return 'Up to date across your devices';
+        if(st==='paused') return {d:'Auto sync is off · using this device’s copy', warn:true};
+        if(st==='offline') return {d:'Offline · will sync when you’re back online', warn:true};
+        if(st==='error' || st==='attention') return {d:'Couldn’t sync yet · trying again in the background', warn:true};
+        return age > 2600 ? {d:'Still syncing in the background', warn:true} : null;
+      }},
+      {t:'Building today’s routine', wait:2500, work:function(){
+        if(!appUp()) return null;
+        if(safe(function(){ return activeDayOff(); }, false)) return 'Day off today · nothing to tick';
+        var T = today(), nx = T.next ? ' · next: '+safe(function(){ return plainTitle(T.next.title); }, T.next.title)+(T.next.time?' '+clock(T.next.time):'') : ' · all done';
+        return plural(T.n,'task')+', '+T.done+' done'+nx;
+      }},
+      {t:'Loading your workout', wait:2000, work:function(){
+        if(!appUp()) return null;
+        var p = safe(function(){ return wkPlanFor(todayISO()); }, null), n = safe(function(){ return wkStreak(); }, null);
+        return (p ? p.name+' today' : 'Rest day') + (n!=null ? ' · '+n+'-day streak' : '');
+      }},
+      {t:'Checking reminders', wait:1500, work:function(){
+        var s = S(); if(!s || typeof todayISO!=='function') return null;
+        var t = todayISO(), R = (s.reminders||[]).filter(function(r){ return !r.done && !r.dismissed && r.date && r.date <= t; });
+        var late = R.filter(function(r){ return r.date < t; }).length;
+        var l = s.todaysLists && s.todaysLists[t], L = l && l.items ? l.items.filter(function(x){ return !x.done; }).length : 0;
+        if(!R.length && !L) return 'Nothing due · Today’s List is clear';
+        return (R.length ? (R.length-late)+' due today'+(late?', '+late+' overdue':'') : 'No reminders due') + (L ? ' · '+L+' on Today’s List' : '');
+      }},
+      {t:'Lining up your catch-ups', wait:1500, work:function(){
+        if(!appUp() || typeof ciTimes!=='function') return null;
+        var T = ciTimes(), nm = nowMin(), dow = new Date().getDay(), times = [T.a, T.b];
+        safe(function(){ (state.catchups||[]).forEach(function(c){ if(c.on!==false && (!c.days || !c.days.length || c.days.indexOf(dow)>-1)) times.push(c.time); }); });
+        var up = times.filter(function(x){ return hm(x)!=null && hm(x) > nm; }).sort(function(a,b){ return hm(a)-hm(b); });
+        var lock = safe(function(){ return !!(state.cuCfg && state.cuCfg.a && state.cuCfg.a.lock); }, false);
+        return up.length ? 'Next catch-up at '+clock(up[0])+(lock?' · locked until ticked':'') : 'All of today’s catch-ups have opened';
+      }}
+    ];
+    var i = -1, at = 0, MIN = 560;
+    return {
+      html: '<ul class="bs-steps">'+STEPS.map(function(s){ return '<li class="bs-step"><span class="bs-ic"></span><span class="bs-tx"><span class="bs-t">'+esc(s.t)+'</span><span class="bs-d">&nbsp;</span></span></li>'; }).join('')+'</ul>',
+      count: STEPS.length,
+      begin: function(root){ STEPS.forEach(function(s, k){ s.li = root.querySelectorAll('.bs-step')[k]; }); i = 0; at = Date.now(); STEPS[0].li.classList.add('in','run'); },
+      tick: function(){
+        if(i < 0 || i >= STEPS.length) return STEPS.length;
+        var s = STEPS[i], age = Date.now() - at, out = null;
+        if(age < MIN) return i;
+        try{ out = s.work(age); }catch(e){ out = {d:'', warn:true}; }
+        if(out==null && age < s.wait) return i;
+        if(out==null) out = {d:'Carrying on', warn:true};
+        s.li.classList.remove('run'); s.li.classList.add(out.warn ? 'warn' : 'ok');
+        s.li.querySelector('.bs-d').textContent = typeof out==='string' ? out : (out.d||'');
+        i++; at = Date.now();
+        if(i < STEPS.length) STEPS[i].li.classList.add('in','run');
+        return i;
+      }
+    };
   }
-  setTimeout(function(){ start(0); }, 650);
-  var pt = setInterval(function(){
-    if(done || i < 0) return;
-    var s = STEPS[i]; if(!s) return;
-    var age = Date.now() - stepAt, out = null;
-    if(age < MIN) return;
-    try{ out = s.work(age); }catch(e){ out = {d:'', warn:true}; }
-    if(out==null && age < s.wait) return;
-    finishStep(s, out==null ? {d:'Carrying on', warn:true} : out);
-    progress(i+1);
-    if(i+1 < STEPS.length) start(i+1);
-    else finishAll();
-  }, 90);
-  function finishAll(){
-    if(done) return; done = true; clearInterval(pt);
-    el.classList.add('ready');
-    try{ hi.textContent = 'Ready. ' + greet + '.'; hi.style.color = 'var(--text-2)'; }catch(e){}
-    var wait = Math.max(700, 5000 - (Date.now() - t0));
-    setTimeout(leave, wait);
+
+  /* ---- dials: today, this week, water, gym streak fill to their real values ---- */
+  function dialsStyle(){
+    var D = [
+      {l:'Today', get:function(){ var T = today(); return {p: T.n ? T.done/T.n : 0, v:T.done, suf:'/'+T.n, s: T.n-T.done ? (T.n-T.done)+' left' : 'All done'}; }},
+      {l:'This week', get:function(){ var p = safe(function(){ return tlWeekPct(); }, null); return {p: p==null ? 0 : p/100, v: p==null ? 0 : p, suf:'%', s:'of tasks done'}; }},
+      {l:'Water', get:function(){ var w = reqSum('water'); return {p: w.goal ? w.got/w.goal : 0, v:w.got, dec: w.got%1 ? 1 : 0, suf:' L', s: w.goal ? 'of '+w.goal+' L' : 'No target'}; }},
+      {l:'Gym streak', get:function(){ var n = safe(function(){ return wkStreak(); }, 0), b = safe(function(){ return wkBestStreak(); }, n) || 1; return {p: Math.min(1, n/Math.max(b,1)), v:n, suf:'d', s: n>=b ? 'Your best ever' : 'Best '+b+'d'}; }}
+    ];
+    var shown = 0, at = 0, root;
+    return {
+      html: '<div class="bs-dials">'+D.map(function(d){ return '<div class="bs-dial wait"><svg viewBox="0 0 96 96" fill="none"><circle class="tr" cx="48" cy="48" r="40" stroke-width="8"/><circle class="fg" cx="48" cy="48" r="40" stroke-width="8" stroke-linecap="round"/></svg><div class="v"><span>–</span><small></small></div><div class="l">'+esc(d.l)+'</div><div class="s">&nbsp;</div></div>'; }).join('')+'</div>',
+      count: D.length,
+      begin: function(r){ root = r; var els = r.querySelectorAll('.bs-dial'); D.forEach(function(d,k){ d.el = els[k]; setTimeout(function(){ d.el.classList.add('in'); }, k*110); }); at = Date.now(); },
+      tick: function(){
+        if(shown >= D.length) return shown;
+        if(!appUp() || Date.now() - at < 700 + shown*380) return shown;
+        var d = D[shown], r = safe(d.get, {p:0, v:0, suf:'', s:''});
+        d.el.classList.remove('wait');
+        var fg = d.el.querySelector('.fg'); fg.style.strokeDashoffset = '251.3'; void fg.getBoundingClientRect();
+        fg.style.strokeDashoffset = String(251.3*(1-Math.max(0.015, Math.min(1, r.p||0))));
+        countUp(d.el.querySelector('.v span'), Number(r.v)||0, r.dec||0);
+        d.el.querySelector('.v small').textContent = r.suf||'';
+        d.el.querySelector('.s').textContent = r.s||'';
+        return ++shown;
+      }
+    };
   }
-  function leave(){
-    if(!el.parentNode || el.classList.contains('out')) return;
-    if(!appUp() && Date.now() - t0 < 9000){ setTimeout(leave, 200); return; }
-    el.classList.add('out');
-    setTimeout(function(){ try{ if(typeof fxEnter==='function') fxEnter(); }catch(e){} }, 420);
-    setTimeout(function(){ if(el && el.parentNode) el.parentNode.removeChild(el); }, 900);
+
+  /* ---- stats: your big numbers count up ---- */
+  function statsStyle(){
+    var R = [
+      {get:function(){ var n = safe(function(){ return wkStreak(); }, 0); return {v:n, suf:'d', t:'gym streak'+(safe(function(){ return wkBestStreak(); }, 0)<=n && n ? ' · your best ever' : '')}; }},
+      {get:function(){ var n = safe(function(){ return computePerfectDayStreak(); }, 0); return {v:n, suf:'d', t:n===1 ? 'perfect day in a row' : 'perfect days in a row'}; }},
+      {get:function(){ var p = safe(function(){ return tlWeekPct(); }, 0) || 0; return {v:p, suf:'%', t:'of this week’s tasks done'}; }},
+      {get:function(){ var T = today(); return {v:T.n-T.done, suf:'', t:(T.n-T.done===1?'task':'tasks')+' left today'+(T.next ? ' · next '+safe(function(){ return plainTitle(T.next.title); }, '') : '')}; }},
+      {get:function(){ var s = S(), t = safe(function(){ return todayISO(); }, ''); var n = s ? (s.reminders||[]).filter(function(r){ return !r.done && !r.dismissed && r.date && r.date <= t; }).length : 0; return {v:n, suf:'', t:n===1 ? 'reminder due' : 'reminders due'}; }}
+    ];
+    var shown = 0, at = 0;
+    return {
+      html: '<div class="bs-stats">'+R.map(function(){ return '<div class="bs-stat"><b><i>0</i><small></small></b><span>&nbsp;</span></div>'; }).join('')+'</div>',
+      count: R.length,
+      begin: function(r){ var els = r.querySelectorAll('.bs-stat'); R.forEach(function(x,k){ x.el = els[k]; }); at = Date.now(); },
+      tick: function(){
+        if(shown >= R.length) return shown;
+        if(!appUp() || Date.now() - at < 650 + shown*520) return shown;
+        var x = R[shown], r = safe(x.get, {v:0, suf:'', t:''});
+        x.el.classList.add('in');
+        countUp(x.el.querySelector('b i'), Number(r.v)||0, 0, 900);
+        x.el.querySelector('b small').textContent = r.suf||'';
+        x.el.querySelector('span').textContent = r.t||'';
+        return ++shown;
+      }
+    };
   }
-  el.addEventListener('click', function(){ if(Date.now()-t0 > 600 && appUp()){ done = true; clearInterval(pt); leave(); } });
-  setTimeout(function(){ if(!done){ done = true; clearInterval(pt); } leave(); }, 12000);
+
+  /* ---- minimal: just the mark ---- */
+  function minimalStyle(){
+    var at = 0, n = 0;
+    return { html:'', count:4, begin:function(){ at = Date.now(); }, tick:function(){ if(n < 4 && Date.now()-at > 500 + n*600 && (n < 3 || appUp())) n++; return n; } };
+  }
+
+  function pick(c0){
+    var c = c0 || {};
+    try{ if(!c0) c = (S() && S().splash) || {}; }catch(e){}
+    var st = c.style || 'steps';
+    if(st==='shuffle') st = STYLES[Math.floor(Math.random()*STYLES.length)];
+    return {style: STYLES.indexOf(st)>-1 || st==='off' ? st : 'steps', len: Math.max(1, Math.min(12, Number(c.len)||5))};
+  }
+
+  function run(opts){
+    opts = opts || {};
+    var P = pick(opts.cfg), style = opts.style || P.style, len = (opts.len || P.len) * 1000;
+    if(style==='shuffle') style = STYLES[Math.floor(Math.random()*STYLES.length)];
+    var el = document.getElementById('bootSplash');
+    if(style==='off'){ if(el) el.parentNode.removeChild(el); return; }
+    if(!el){ el = document.createElement('div'); el.id = 'bootSplash'; el.setAttribute('aria-hidden','true'); document.body.appendChild(el); }
+    var M = ({steps:stepsStyle, dials:dialsStyle, stats:statsStyle, minimal:minimalStyle})[style]();
+    var t0 = Date.now(), done = false, hr = new Date().getHours(), greet = (hr<12?'Good morning':hr<18?'Good afternoon':'Good evening') + ', Luke';
+    el.className = 'st-'+style;
+    el.innerHTML = '<div class="bs-glow"></div><div class="bs-head"><div class="bs-tile"><svg viewBox="0 0 70 70" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle class="bs-track" cx="35" cy="35" r="30" stroke-width="6"/><circle class="bs-ring" cx="35" cy="35" r="30" stroke-width="6"/><path class="bs-tick" d="M22 36.5l9 9 17-19" stroke-width="7"/></svg></div><div class="bs-name">Life<em>OS</em></div><div class="bs-hi">'+esc(greet)+'</div></div>'
+      + (M.html ? '<div class="bs-body">'+M.html+'</div>' : '')
+      + '<div class="bs-bar"><i></i></div><div class="bs-skip">Tap to skip</div>';
+    var bar = el.querySelector('.bs-bar i'), ring = el.querySelector('.bs-ring'), hi = el.querySelector('.bs-hi');
+    try{ var m = document.querySelector('meta[name="theme-color"]'); m && m.setAttribute('content', getComputedStyle(el).backgroundColor); }catch(e){}
+    function progress(n){ var f = Math.min(1, n/M.count); bar.style.width = Math.round(f*100)+'%'; ring.style.strokeDashoffset = String(189*(1-f)); }
+    var begun = false, errs = 0;
+    setTimeout(function(){ try{ M.begin(el); }catch(e){} begun = true; }, 600);
+    var pt = setInterval(function(){
+      if(done || !begun) return;
+      var n = 0; try{ n = M.tick(); }catch(e){ n = ++errs > 25 ? M.count : 0; }
+      progress(n);
+      if(n >= M.count) ready();
+    }, 90);
+    function ready(){
+      if(done) return; done = true; clearInterval(pt);
+      el.classList.add('ready');
+      hi.textContent = 'Ready. ' + greet + '.'; hi.style.color = 'var(--text-2)';
+      setTimeout(leave, Math.max(700, len - (Date.now() - t0)));
+    }
+    function leave(){
+      if(!el.parentNode || el.classList.contains('out')) return;
+      if(!appUp() && Date.now() - t0 < 9000){ setTimeout(leave, 200); return; }
+      el.classList.add('out');
+      setTimeout(function(){ try{ if(typeof fxEnter==='function') fxEnter(); }catch(e){} }, 420);
+      setTimeout(function(){ if(el && el.parentNode) el.parentNode.removeChild(el); }, 900);
+    }
+    el.onclick = function(){ if(Date.now()-t0 > 600 && appUp()){ done = true; clearInterval(pt); leave(); } };
+    setTimeout(function(){ if(!done){ done = true; clearInterval(pt); } leave(); }, len + 7000);
+  }
+  return {run:run, styles:STYLES};
 })();
 </script>
-</div>
+<div id="bootSplash" aria-hidden="true"></div>
+<script>
+/* Match the loading screen to your theme before anything paints, then start it */
+(function(){
+  var cfg = null;
+  try{
+    var raw = localStorage.getItem('lifeos-state-v2-skills-fixed');
+    if(raw){
+      var s = JSON.parse(raw), r = document.documentElement;
+      var dark = s.theme==='auto' ? (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) : s.theme==='dark';
+      r.setAttribute('data-theme', dark ? 'dark' : 'light');
+      var d = s.design || 'ember', simple = d==='simple' || String(d).indexOf('simple-')===0;
+      r.setAttribute('data-design', simple ? 'simple' : d);
+      if(simple) r.setAttribute('data-variant', d);
+      if(s.accent) r.style.setProperty('--accent', s.accent);
+      cfg = s.splash || null;
+    }
+  }catch(e){}
+  try{ LifeSplash.run({cfg: cfg}); }catch(e){ var b = document.getElementById('bootSplash'); if(b) b.parentNode.removeChild(b); }
+})();
+</script>
 <div id="app">
   <div class="subnav" id="subnav">
     <button type="button" onclick="navTo('activities')" aria-label="Back to Activities"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg>Activities</button>
@@ -21073,6 +21178,20 @@ PN_GO.splice(2, 0, ['catchup','🧾 Catch-up']);
 })();
 /* number boxes in the quick tick-off take decimals too (e.g. 0.5 L) */
 (function(){ const _l = ciLogHtml; ciLogHtml = function(){ return String(_l.apply(this, arguments)).replace(/type="number" inputmode="numeric"/g, 'type="number" inputmode="decimal" step="any"'); }; })();
+
+/* ============ LOADING SCREEN PICKER (Settings › Display) ============ */
+const SPLASH_OPTS = [['steps','Start-up steps','Each step ticks with what it found'],['dials','Progress dials','Today, this week, water and gym streak fill up'],['stats','Big numbers','Your streaks and what\'s left count up'],['minimal','Minimal','Just the LifeOS mark'],['shuffle','Shuffle','A different one each time'],['off','Off','Straight into the app']];
+function splashCfg(){ const c = state.splash && typeof state.splash==='object' ? state.splash : {}; return {style: c.style||'steps', len: Number(c.len)||5}; }
+function splashSet(k, v){ state.splash = Object.assign(splashCfg(), {[k]: v}); saveState(); render(); }
+function splashPreview(style){ try{ if(document.getElementById('bootSplash')) return; LifeSplash.run({style: style || splashCfg().style, len: splashCfg().len, cfg: splashCfg()}); }catch(e){ console.error(e); } }
+function splashSettingsHtml(){
+  const c = splashCfg();
+  return `<div class="section-label">Loading screen</div><div class="card">
+    ${SPLASH_OPTS.map(([id,name,sub])=>`<div class="row" style="cursor:pointer" onclick="splashSet('style','${id}')"><div class="checkbox ${c.style===id?'checked':''}">${c.style===id?'✓':''}</div><div class="row-text"><div class="row-title">${name}</div><div class="row-sub">${sub}</div></div>${id!=='off'&&id!=='shuffle'?`<button type="button" class="sheet-btn" onclick="event.stopPropagation();splashPreview('${id}')">Preview</button>`:''}</div>`).join('')}
+    ${c.style!=='off' ? `<div class="row" style="flex-wrap:wrap;gap:6px"><div class="row-text" style="flex-basis:100%"><div class="row-title">How long it shows</div><div class="row-sub">${c.len} seconds</div></div>${[2,3,5,8].map(n=>`<button type="button" class="chip ${c.len===n?'active':''}" onclick="splashSet('len',${n})">${n}s</button>`).join('')}</div>` : ''}
+  </div>`;
+}
+(function(){ const _f = fxDisplayHtml; fxDisplayHtml = function(){ return splashSettingsHtml() + _f.apply(this, arguments); }; })();
 
 /* ============ CATCH-UPS IN SETTINGS › BRIEFING & ALERTS ============ */
 function cuSyncNotifs(){
