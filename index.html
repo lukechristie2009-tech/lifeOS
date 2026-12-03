@@ -3205,85 +3205,178 @@ html.di-on #diHalo{display:block;}
 })();
 </script>
 <style>
-/* ============ LOADING SCREEN (themed) ============
-   Your theme's background with a soft accent glow, the LifeOS mark on a
-   glass tile (its ring draws in, then the tick), a light sweep across the
-   tile, the name and greeting, and a hairline loading bar. When the app is
-   ready the tile lifts and the whole screen dissolves into the Dashboard. */
-#bootSplash{position:fixed;inset:0;z-index:2147483000;background:var(--bg,#0b0b0d);color:var(--text,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;font-family:var(--font,-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif);-webkit-font-smoothing:antialiased}
-#bootSplash .bs-glow{position:absolute;left:50%;top:44%;width:120vmax;height:120vmax;transform:translate(-50%,-50%);background:radial-gradient(circle,color-mix(in srgb,var(--accent,#fff) 16%,transparent) 0,transparent 42%);animation:bsBreath 3.2s ease-in-out infinite;pointer-events:none}
-#bootSplash .bs-vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,transparent 40%,color-mix(in srgb,var(--bg,#000) 70%,#000) 120%);opacity:.6;pointer-events:none}
-#bootSplash .bs-tile{position:relative;width:112px;height:112px;border-radius:30px;background:linear-gradient(160deg,color-mix(in srgb,var(--card,#1c1c1f) 92%,#fff) 0%,var(--card,#1c1c1f) 55%,color-mix(in srgb,var(--card,#1c1c1f) 85%,#000) 100%);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 0 0 1px color-mix(in srgb,var(--text,#fff) 8%,transparent),0 24px 60px -12px rgba(0,0,0,.55),0 0 80px -10px color-mix(in srgb,var(--accent,#fff) 35%,transparent);display:flex;align-items:center;justify-content:center;overflow:hidden;opacity:0;transform:translateY(14px) scale(.86);animation:bsTile .9s cubic-bezier(.16,1,.3,1) .05s forwards}
+/* ============ LOADING SCREEN (themed, real start-up steps) ============
+   The LifeOS mark draws in on a glass tile, then each line below is a real
+   step LifeOS does while it starts: open your data, sync with the cloud,
+   build today's routine, load the workout, check reminders, line up the next
+   catch-up. Each line spins while it works and ticks with what it found.
+   Shows for about 5 seconds, then dissolves into the Dashboard. */
+#bootSplash{position:fixed;inset:0;z-index:2147483000;background:var(--bg,#0b0b0d);color:var(--text,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;font-family:var(--font,-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif);-webkit-font-smoothing:antialiased;padding:0 28px env(safe-area-inset-bottom,0px)}
+#bootSplash .bs-glow{position:absolute;left:50%;top:30%;width:120vmax;height:120vmax;transform:translate(-50%,-50%);background:radial-gradient(circle,color-mix(in srgb,var(--accent,#fff) 15%,transparent) 0,transparent 38%);animation:bsBreath 3.2s ease-in-out infinite;pointer-events:none}
+#bootSplash .bs-head{display:flex;flex-direction:column;align-items:center;position:relative}
+#bootSplash .bs-tile{position:relative;width:92px;height:92px;border-radius:25px;background:linear-gradient(160deg,color-mix(in srgb,var(--card,#1c1c1f) 92%,#fff) 0%,var(--card,#1c1c1f) 55%,color-mix(in srgb,var(--card,#1c1c1f) 85%,#000) 100%);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 0 0 1px color-mix(in srgb,var(--text,#fff) 8%,transparent),0 24px 60px -12px rgba(0,0,0,.55),0 0 80px -10px color-mix(in srgb,var(--accent,#fff) 35%,transparent);display:flex;align-items:center;justify-content:center;overflow:hidden;opacity:0;transform:translateY(14px) scale(.86);animation:bsTile .9s cubic-bezier(.16,1,.3,1) .05s forwards}
 #bootSplash .bs-tile::after{content:"";position:absolute;inset:-40%;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.16) 50%,transparent 60%);transform:translateX(-80%);animation:bsSheen 2.6s cubic-bezier(.4,0,.2,1) .9s infinite}
-#bootSplash svg{width:70px;height:70px;overflow:visible}
+#bootSplash .bs-tile svg{width:58px;height:58px;overflow:visible}
 #bootSplash .bs-track{stroke:color-mix(in srgb,var(--text,#fff) 12%,transparent)}
-#bootSplash .bs-ring{stroke:var(--accent,#fff);stroke-dasharray:189;stroke-dashoffset:189;transform:rotate(-90deg);transform-origin:50% 50%;animation:bsRing 1.25s cubic-bezier(.65,0,.35,1) .35s forwards;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--accent,#fff) 60%,transparent))}
-#bootSplash .bs-tick{stroke:var(--text,#fff);stroke-dasharray:44;stroke-dashoffset:44;animation:bsTick .5s cubic-bezier(.3,1.4,.5,1) 1.35s forwards}
-#bootSplash .bs-name{margin-top:26px;font-size:26px;font-weight:700;letter-spacing:.01em;opacity:0;transform:translateY(8px);animation:bsUp .8s cubic-bezier(.16,1,.3,1) .55s forwards}
+#bootSplash .bs-ring{stroke:var(--accent,#fff);stroke-dasharray:189;stroke-dashoffset:189;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .6s cubic-bezier(.65,0,.35,1);filter:drop-shadow(0 0 6px color-mix(in srgb,var(--accent,#fff) 60%,transparent))}
+#bootSplash .bs-tick{stroke:var(--text,#fff);stroke-dasharray:44;stroke-dashoffset:44;transition:stroke-dashoffset .5s cubic-bezier(.3,1.4,.5,1)}
+#bootSplash.ready .bs-tick{stroke-dashoffset:0}
+#bootSplash .bs-name{margin-top:18px;font-size:24px;font-weight:700;letter-spacing:.01em;opacity:0;transform:translateY(8px);animation:bsUp .8s cubic-bezier(.16,1,.3,1) .4s forwards}
 #bootSplash .bs-name em{font-style:normal;color:var(--accent,#fff)}
-#bootSplash .bs-hi{margin-top:6px;font-size:14px;color:var(--text-3,rgba(255,255,255,.5));letter-spacing:.01em;opacity:0;transform:translateY(6px);animation:bsUp .8s cubic-bezier(.16,1,.3,1) .75s forwards}
-#bootSplash .bs-bar{position:absolute;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));width:120px;height:2px;margin-left:-60px;border-radius:2px;background:color-mix(in srgb,var(--text,#fff) 10%,transparent);overflow:hidden;opacity:0;animation:bsFade .6s .9s forwards}
-#bootSplash .bs-bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:2px;background:var(--accent,#fff);transition:width .4s cubic-bezier(.4,0,.2,1)}
-#bootSplash .bs-msg{position:absolute;left:0;right:0;bottom:calc(80px + env(safe-area-inset-bottom,0px));text-align:center;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3,rgba(255,255,255,.45));opacity:0;animation:bsFade .6s 1s forwards}
-#bootSplash .bs-msg span{display:inline-block;transition:opacity .25s,transform .25s}
-#bootSplash .bs-msg span.sw{opacity:0;transform:translateY(-4px)}
-#bootSplash.out{animation:bsOut .65s cubic-bezier(.4,0,.2,1) .18s forwards;pointer-events:none}
+#bootSplash .bs-hi{margin-top:4px;font-size:14px;color:var(--text-3,rgba(255,255,255,.5));opacity:0;transform:translateY(6px);animation:bsUp .8s cubic-bezier(.16,1,.3,1) .55s forwards;text-align:center;min-height:18px;transition:color .3s}
+#bootSplash .bs-steps{position:relative;margin-top:30px;width:100%;max-width:340px;list-style:none;padding:0}
+#bootSplash .bs-step{display:flex;align-items:center;gap:12px;padding:9px 2px;opacity:0;transform:translateY(8px);transition:opacity .45s cubic-bezier(.16,1,.3,1),transform .45s cubic-bezier(.16,1,.3,1)}
+#bootSplash .bs-step.in{opacity:1;transform:none}
+#bootSplash .bs-step + .bs-step{border-top:1px solid color-mix(in srgb,var(--text,#fff) 7%,transparent)}
+#bootSplash .bs-ic{flex:none;width:20px;height:20px;border-radius:50%;position:relative}
+#bootSplash .bs-step.run .bs-ic{border:2px solid color-mix(in srgb,var(--text,#fff) 14%,transparent);border-top-color:var(--accent,#fff);animation:bsSpin .7s linear infinite}
+#bootSplash .bs-step.ok .bs-ic{background:var(--accent,#fff);animation:bsPop .35s cubic-bezier(.3,1.6,.5,1)}
+#bootSplash .bs-step.ok .bs-ic::after{content:"";position:absolute;left:6.5px;top:3.5px;width:4px;height:8px;border:solid var(--accent-ink,var(--bg,#000));border-width:0 2px 2px 0;transform:rotate(45deg)}
+#bootSplash .bs-step.warn .bs-ic{background:color-mix(in srgb,var(--text,#fff) 22%,transparent)}
+#bootSplash .bs-tx{flex:1;min-width:0}
+#bootSplash .bs-t{display:block;font-size:14px;font-weight:600;color:var(--text,#fff)}
+#bootSplash .bs-step.run .bs-t{color:var(--text-2,rgba(255,255,255,.75))}
+#bootSplash .bs-d{display:block;font-size:12.5px;color:var(--text-3,rgba(255,255,255,.5));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:15px;transition:opacity .3s}
+#bootSplash .bs-bar{position:absolute;left:50%;bottom:calc(46px + env(safe-area-inset-bottom,0px));width:120px;height:2px;margin-left:-60px;border-radius:2px;background:color-mix(in srgb,var(--text,#fff) 10%,transparent);overflow:hidden}
+#bootSplash .bs-bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:2px;background:var(--accent,#fff);transition:width .5s cubic-bezier(.4,0,.2,1)}
+#bootSplash .bs-skip{position:absolute;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom,0px));text-align:center;font-size:11px;color:var(--text-3,rgba(255,255,255,.4));letter-spacing:.04em;opacity:0;animation:bsFade .6s 2s forwards}
+#bootSplash.out{animation:bsOut .65s cubic-bezier(.4,0,.2,1) .15s forwards;pointer-events:none}
 #bootSplash.out .bs-tile{animation:bsLift .7s cubic-bezier(.5,0,.2,1) forwards}
-#bootSplash.out .bs-name,#bootSplash.out .bs-hi,#bootSplash.out .bs-bar,#bootSplash.out .bs-msg{transition:opacity .25s;opacity:0!important}
 @keyframes bsTile{to{opacity:1;transform:none}}
-@keyframes bsRing{to{stroke-dashoffset:0}}
-@keyframes bsTick{to{stroke-dashoffset:0}}
 @keyframes bsUp{to{opacity:1;transform:none}}
 @keyframes bsFade{to{opacity:1}}
+@keyframes bsSpin{to{transform:rotate(360deg)}}
+@keyframes bsPop{0%{transform:scale(.4)}100%{transform:scale(1)}}
 @keyframes bsSheen{0%{transform:translateX(-80%)}60%,100%{transform:translateX(80%)}}
 @keyframes bsBreath{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}}
 @keyframes bsLift{0%{transform:none}30%{transform:scale(.94)}100%{transform:scale(1.35);opacity:0;filter:blur(4px)}}
 @keyframes bsOut{to{opacity:0;transform:scale(1.04);filter:blur(10px)}}
 @media (prefers-reduced-motion:reduce){#bootSplash *,#bootSplash *::after{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 </style>
-<div class="bs-glow"></div><div class="bs-vig"></div>
-<div class="bs-tile">
-  <svg viewBox="0 0 70 70" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <circle class="bs-track" cx="35" cy="35" r="30" stroke-width="6"/>
-    <circle class="bs-ring" cx="35" cy="35" r="30" stroke-width="6"/>
-    <path class="bs-tick" d="M22 36.5l9 9 17-19" stroke-width="7"/>
-  </svg>
+<div class="bs-glow"></div>
+<div class="bs-head">
+  <div class="bs-tile">
+    <svg viewBox="0 0 70 70" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <circle class="bs-track" cx="35" cy="35" r="30" stroke-width="6"/>
+      <circle class="bs-ring" id="bsRing" cx="35" cy="35" r="30" stroke-width="6"/>
+      <path class="bs-tick" d="M22 36.5l9 9 17-19" stroke-width="7"/>
+    </svg>
+  </div>
+  <div class="bs-name">Life<em>OS</em></div>
+  <div class="bs-hi" id="bsHi"></div>
 </div>
-<div class="bs-name">Life<em>OS</em></div>
-<div class="bs-hi" id="bsHi"></div>
-<div class="bs-msg"><span id="bsMsg"></span></div>
+<ul class="bs-steps" id="bsSteps"></ul>
 <div class="bs-bar"><i id="bsBar"></i></div>
+<div class="bs-skip">Tap to skip</div>
 <script>
 (function(){
   var el = document.getElementById('bootSplash'), t0 = Date.now(), done = false;
-  var h = new Date().getHours();
-  try{ document.getElementById('bsHi').textContent = (h<12?'Good morning':h<18?'Good afternoon':'Good evening') + ', Luke'; }catch(e){}
-  try{ var bg = getComputedStyle(el).backgroundColor; document.querySelector('meta[name="theme-color"]').setAttribute('content', bg); }catch(e){}
-  var msgs = ['Loading your routine','Counting your streak','Checking your workout','Syncing your devices','Lining up what’s next'];
-  var mi = 0, msgEl = document.getElementById('bsMsg'), bar = document.getElementById('bsBar'), pct = 4;
-  function msg(t){ if(!msgEl) return; msgEl.classList.add('sw'); setTimeout(function(){ msgEl.textContent = t || msgs[mi++ % msgs.length]; msgEl.classList.remove('sw'); }, 220); }
-  if(msgEl) msgEl.textContent = msgs[mi++];
-  var mt = setInterval(msg, 1100);
-  function ready(){ try{ return typeof state!=='undefined' && state && document.querySelector('#page-dashboard > *'); }catch(e){ return false; } }
-  function finish(){
-    if(done) return; done = true;
-    clearInterval(mt); clearInterval(pt);
-    if(bar) bar.style.width = '100%';
-    msg('Ready');
-    setTimeout(function(){
-      el.classList.add('out');
-      setTimeout(function(){ try{ if(typeof fxEnter==='function') fxEnter(); }catch(e){} }, 420);
-      setTimeout(function(){ if(el && el.parentNode) el.parentNode.removeChild(el); }, 900);
-    }, 300);
+  var hr = new Date().getHours(), greet = (hr<12?'Good morning':hr<18?'Good afternoon':'Good evening') + ', Luke';
+  var hi = document.getElementById('bsHi'), list = document.getElementById('bsSteps'), bar = document.getElementById('bsBar'), ring = document.getElementById('bsRing');
+  try{ hi.textContent = greet; }catch(e){}
+  try{ document.querySelector('meta[name="theme-color"]').setAttribute('content', getComputedStyle(el).backgroundColor); }catch(e){}
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function S(){ try{ return (typeof state!=='undefined' && state) ? state : null; }catch(e){ return null; } }
+  function appUp(){ try{ return !!(S() && document.querySelector('#page-dashboard > *')); }catch(e){ return false; } }
+  function hm(t){ var m = /^(\d{1,2}):(\d{2})$/.exec(String(t||'')); return m ? (+m[1])*60 + (+m[2]) : null; }
+  function clock(t){ try{ return fmtClockTime(t); }catch(e){ return t; } }
+  function plural(n, w){ return n+' '+w+(n===1?'':'s'); }
+
+  /* each step: title while running, then work() returns the line it shows
+     (or null to keep waiting); wait = how long it may keep waiting */
+  var STEPS = [
+    {t:'Opening your data', wait:4000, work:function(){
+      var s = S(); if(!s) return null;
+      var notes = (s.notes||[]).length, goals = (s.goals||[]).length;
+      return 'Loaded from this '+(/iphone/i.test(navigator.userAgent)?'iPhone':/ipad/i.test(navigator.userAgent)?'iPad':/mac/i.test(navigator.userAgent)?'Mac':'device')+' · '+plural(goals,'goal')+', '+plural(notes,'note');
+    }},
+    {t:'Syncing with the cloud', wait:3000, work:function(age){
+      var L = window.LifeSync; if(!L) return age > 1500 ? {d:'Using this device’s copy', warn:true} : null;
+      if(!L.signedIn) return age > 1200 ? {d:'Not signed in · using this device’s copy', warn:true} : null;
+      var st = L.status;
+      if(st==='synced') return 'Up to date across your devices';
+      if(st==='paused') return {d:'Auto sync is off · using this device’s copy', warn:true};
+      if(st==='offline') return {d:'Offline · will sync when you’re back online', warn:true};
+      if(st==='error' || st==='attention') return {d:'Couldn’t sync yet · trying again in the background', warn:true};
+      return age > 2600 ? {d:'Still syncing in the background', warn:true} : null;
+    }},
+    {t:'Building today’s routine', wait:2500, work:function(){
+      if(!appUp() || typeof getTodayRoutineEntries!=='function') return null;
+      if(typeof activeDayOff==='function' && activeDayOff()) return 'Day off today · nothing to tick';
+      var E = getTodayRoutineEntries(), now = new Date(), nm = now.getHours()*60+now.getMinutes();
+      var done = E.filter(function(e){ return e.item && e.item.done; }).length, next = null;
+      E.forEach(function(e){ var it = e.item; if(!next && it && !it.done) next = it; });
+      var nx = next ? ' · next: '+(typeof plainTitle==='function'?plainTitle(next.title):next.title)+(next.time?' '+clock(next.time):'') : ' · all done';
+      return plural(E.length,'task')+', '+done+' done'+nx;
+    }},
+    {t:'Loading your workout', wait:2000, work:function(){
+      if(!appUp()) return null;
+      try{
+        var p = typeof wkPlanFor==='function' ? wkPlanFor(todayISO()) : null, n = typeof wkStreak==='function' ? wkStreak() : null;
+        var a = p ? p.name+' today' : 'Rest day';
+        return a + (n!=null ? ' · '+n+'-day streak' : '');
+      }catch(e){ return 'Workout ready'; }
+    }},
+    {t:'Checking reminders', wait:1500, work:function(){
+      var s = S(); if(!s || typeof todayISO!=='function') return null;
+      var t = todayISO(), R = (s.reminders||[]).filter(function(r){ return !r.done && !r.dismissed && r.date && r.date <= t; });
+      var late = R.filter(function(r){ return r.date < t; }).length;
+      var l = s.todaysLists && s.todaysLists[t], L = l && l.items ? l.items.filter(function(x){ return !x.done; }).length : 0;
+      if(!R.length && !L) return 'Nothing due · Today’s List is clear';
+      return (R.length ? (R.length-late)+' due today'+(late?', '+late+' overdue':'') : 'No reminders due') + (L ? ' · '+L+' on Today’s List' : '');
+    }},
+    {t:'Lining up your catch-ups', wait:1500, work:function(){
+      if(!appUp() || typeof ciTimes!=='function') return null;
+      var T = ciTimes(), nm = new Date().getHours()*60+new Date().getMinutes(), dow = new Date().getDay();
+      var times = [T.a, T.b];
+      try{ (state.catchups||[]).forEach(function(c){ if(c.on!==false && (!c.days || !c.days.length || c.days.indexOf(dow)>-1)) times.push(c.time); }); }catch(e){}
+      var up = times.filter(function(x){ return hm(x)!=null && hm(x) > nm; }).sort(function(a,b){ return hm(a)-hm(b); });
+      var lock = false; try{ lock = !!(state.cuCfg && state.cuCfg.a && state.cuCfg.a.lock); }catch(e){}
+      return up.length ? 'Next catch-up at '+clock(up[0])+(lock?' · locked until ticked':'') : 'All of today’s catch-ups have opened';
+    }}
+  ];
+  var i = -1, stepAt = 0, MIN = 560;
+  STEPS.forEach(function(s, k){
+    var li = document.createElement('li'); li.className = 'bs-step';
+    li.innerHTML = '<span class="bs-ic"></span><span class="bs-tx"><span class="bs-t">'+esc(s.t)+'</span><span class="bs-d">&nbsp;</span></span>';
+    list.appendChild(li); s.li = li;
+  });
+  function progress(n){ var f = n/STEPS.length; if(bar) bar.style.width = Math.round(f*100)+'%'; if(ring) ring.style.strokeDashoffset = String(189*(1-f)); }
+  function start(k){ i = k; stepAt = Date.now(); var s = STEPS[k]; s.li.classList.add('in','run'); }
+  function finishStep(s, out){
+    var d = typeof out==='string' ? out : (out && out.d) || '';
+    s.li.classList.remove('run'); s.li.classList.add(out && out.warn ? 'warn' : 'ok');
+    s.li.querySelector('.bs-d').textContent = d;
   }
+  setTimeout(function(){ start(0); }, 650);
   var pt = setInterval(function(){
-    var up = ready();
-    pct = Math.min(up ? 100 : 90, pct + (up ? 25 : Math.max(1, (90-pct)*0.1)));
-    if(bar) bar.style.width = pct + '%';
-    var age = Date.now() - t0;
-    if((up && age > 5000) || age > 8000) finish();
-  }, 120);
-  el.addEventListener('click', function(){ if(Date.now()-t0 > 600) finish(); });
+    if(done || i < 0) return;
+    var s = STEPS[i]; if(!s) return;
+    var age = Date.now() - stepAt, out = null;
+    if(age < MIN) return;
+    try{ out = s.work(age); }catch(e){ out = {d:'', warn:true}; }
+    if(out==null && age < s.wait) return;
+    finishStep(s, out==null ? {d:'Carrying on', warn:true} : out);
+    progress(i+1);
+    if(i+1 < STEPS.length) start(i+1);
+    else finishAll();
+  }, 90);
+  function finishAll(){
+    if(done) return; done = true; clearInterval(pt);
+    el.classList.add('ready');
+    try{ hi.textContent = 'Ready. ' + greet + '.'; hi.style.color = 'var(--text-2)'; }catch(e){}
+    var wait = Math.max(700, 5000 - (Date.now() - t0));
+    setTimeout(leave, wait);
+  }
+  function leave(){
+    if(!el.parentNode || el.classList.contains('out')) return;
+    if(!appUp() && Date.now() - t0 < 9000){ setTimeout(leave, 200); return; }
+    el.classList.add('out');
+    setTimeout(function(){ try{ if(typeof fxEnter==='function') fxEnter(); }catch(e){} }, 420);
+    setTimeout(function(){ if(el && el.parentNode) el.parentNode.removeChild(el); }, 900);
+  }
+  el.addEventListener('click', function(){ if(Date.now()-t0 > 600 && appUp()){ done = true; clearInterval(pt); leave(); } });
+  setTimeout(function(){ if(!done){ done = true; clearInterval(pt); } leave(); }, 12000);
 })();
 </script>
 </div>
