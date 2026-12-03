@@ -5070,21 +5070,27 @@ const REQ_TYPES = [
   {id:'steps',  name:'All checklist steps'}
 ];
 const BED_DEFAULT_STEPS = ['Cleanser','Moisturiser','Brush teeth'];
-const MEAL_REQS = kcal=>[
-  {id:'kcal', type:'number', label:'Calories', target:kcal, unit:'kcal'},
-  {id:'bevel', type:'check', label:'Tracked in Bevel'}
-];
+const MEAL_REQS = (kcal, water)=>{
+  const L = [{id:'kcal', type:'number', label:'Calories', target:kcal, unit:'kcal'}];
+  if(water) L.push({id:'water', type:'number', label:'Water', target:water, unit:'L'});
+  L.push({id:'bevel', type:'check', label:'Tracked in Bevel'});
+  return L;
+};
+/* 3 L of water a day: 1 L with breakfast, lunch and dinner */
+const WATER_REQ = {id:'water', type:'number', label:'Water', target:1, unit:'L'};
+const GUASHA_REQ = {id:'guasha', type:'check', label:'Gua sha', optional:true};
 const TASK_REQ_DEFAULTS = {
   wake:[
     {id:'wakeTime', type:'time', label:'Up by', target:'05:30'},
     {id:'activeMin', type:'number', label:'Active movement', target:5, unit:'min'},
-    {id:'cold', type:'check', label:'Cold shower', optional:true}
+    {id:'cold', type:'check', label:'Cold shower', optional:true},
+    {id:'guasha', type:'check', label:'Gua sha', optional:true}
   ],
-  smoothie: MEAL_REQS(1000),
+  smoothie: MEAL_REQS(1000, 1),
   gym:[{id:'snap', type:'check', label:'Snap Fitness', link:'snap'}],
   transport:[{id:'onTime', type:'check', label:'Left home on time'}],
   school:[{id:'hwWritten', type:'check', label:'Homework written down'}],
-  lunch: MEAL_REQS(1000),
+  lunch: MEAL_REQS(1000, 1),
   afterschool:[{id:'bagUnpacked', type:'check', label:'Bag unpacked and room reset'}],
   din48d4j:[
     {id:'bag', type:'check', label:'Bag packed'},
@@ -5093,7 +5099,7 @@ const TASK_REQ_DEFAULTS = {
   ],
   aftsmoothie: MEAL_REQS(800),
   homework:[{id:'timer', type:'timer', label:'Study time', target:60}],
-  dinner: MEAL_REQS(1000),
+  dinner: MEAL_REQS(1000, 1),
   ecommerce:[{id:'notesDone', type:'steps', label:"Today's plan"}],
   skilllearning:[{id:'timer', type:'timer', label:'Learning time', target:30}],
   mealprep:[{id:'log', type:'text', label:'What you prepped', placeholder:'e.g. 4 × chicken, rice and veg'}],
@@ -10630,6 +10636,21 @@ function migrateV4(){
 }
 function ensureNewFeatureState(){
   if(!state) return;
+  /* 3 Dec 2026: optional gua sha on the morning wake-up, and 1 L water on breakfast, lunch and dinner (3 L a day).
+     Added to saved requirement lists too, keeping anything already edited. */
+  if(!state.reqsDec3Applied){
+    state.reqsDec3Applied = true;
+    if(!state.taskReqs || typeof state.taskReqs!=='object') state.taskReqs = {};
+    const addReq = (ref, r, beforeId)=>{
+      const L = Array.isArray(state.taskReqs[ref]) ? state.taskReqs[ref] : null;
+      if(!L || L.some(x=>x.id===r.id)) return;
+      const at = beforeId ? L.findIndex(x=>x.id===beforeId) : -1;
+      if(at>=0) L.splice(at, 0, Object.assign({}, r)); else L.push(Object.assign({}, r));
+    };
+    addReq('wake', GUASHA_REQ);
+    ['smoothie','lunch','dinner'].forEach(ref=>addReq(ref, WATER_REQ, 'bevel'));
+    try{ saveState(); }catch(e){ console.error(e); }
+  }
   if(!state.weekendSchoolFixV1 && Array.isArray(state.lifeFocuses)){ state.weekendSchoolFixV1 = true; try{ if(stripWeekendSchool()) saveState(); }catch(e){ console.error(e); } }
   if(!Array.isArray(state.daysOff)) state.daysOff = [];
   if(!state.checkIns || typeof state.checkIns!=='object') state.checkIns = {};
