@@ -20502,4 +20502,426 @@ function reqDraftEveryShift(i){
 }
 </script>
 
+<style id="lifeos-dec3-css">
+/* ---- Catch-up window ---- */
+.cu-sheet .cu-test{margin:0 2px 12px;padding:10px 12px;border-radius:12px;background:var(--accent-soft);color:var(--text);font-size:13px;line-height:1.4}
+.cu-sum{padding:14px 14px 12px}
+.cu-sum p{margin:0 0 10px;font-size:15px;line-height:1.45;color:var(--text)}
+.cu-bar{height:6px;border-radius:6px;background:var(--fill);overflow:hidden;margin:2px 0 10px}
+.cu-bar i{display:block;height:100%;background:var(--green);border-radius:6px;transition:width .35s ease}
+.cu-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.cu-chips b{width:100%;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);font-weight:600;margin-top:4px}
+.cu-chip{font-size:12.5px;padding:4px 9px;border-radius:999px;background:var(--fill);color:var(--text-2)}
+.cu-chip.ok{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
+.cu-chip.todo{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}
+.cu-chip.half{background:color-mix(in srgb,var(--orange) 18%,transparent);color:var(--orange)}
+.cu-task{border-bottom:1px solid var(--sep)}
+.cu-task:last-child{border-bottom:0}
+.cu-task > .row{border-bottom:0}
+.cu-task .rq-list,.cu-task .rq-steps{padding:0 12px 10px 48px}
+.cu-task .cu-sl{padding:0 12px 4px 48px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);font-weight:600}
+.cu-fill{margin:0 12px 12px 48px;font:inherit;font-size:13px;padding:7px 12px;border-radius:999px;border:0;background:var(--fill);color:var(--accent);cursor:pointer}
+.cu-st{color:var(--text-3)}
+.cu-st.todo{color:var(--red)} .cu-st.half{color:var(--orange)} .cu-st.ok{color:var(--green)}
+.cu-later{font:inherit;font-size:12px;border:0;background:var(--fill);color:var(--text-2);border-radius:999px;padding:5px 10px;cursor:pointer;flex:none}
+.ci-cu-link{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 12px;padding:12px 14px;border:0;border-radius:14px;background:var(--accent-soft);color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.ci-cu-link span{flex:1} .ci-cu-link small{display:block;color:var(--text-3);font-size:12px}
+/* ---- Dashboard data tiles ---- */
+.dx-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 var(--gap,14px)}
+.dx-t{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:92px;padding:12px 13px;border-radius:var(--radius,18px);background:var(--card);border:0;color:var(--text);font:inherit;text-align:left;cursor:pointer;box-shadow:var(--shadow,none);overflow:hidden}
+.dx-t .dx-k{font-size:11.5px;color:var(--text-3);font-weight:600;letter-spacing:.02em}
+.dx-t .dx-v{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-top:4px}
+.dx-t .dx-s{font-size:12px;color:var(--text-2);line-height:1.3}
+.dx-t .dx-p{position:absolute;left:0;bottom:0;height:3px;background:var(--accent);border-radius:0 3px 3px 0}
+.dash-off{display:none!important}
+/* ---- Dashboard tiles editor ---- */
+.dte-frame{margin:4px auto 10px;width:212px;border-radius:30px;padding:8px;background:var(--bg);border:1px solid var(--sep);box-shadow:var(--shadow,none)}
+.dte-scroll{height:420px;overflow-y:auto;overflow-x:hidden;border-radius:22px;-webkit-overflow-scrolling:touch}
+.dte-inner{zoom:.5;width:393px;padding:24px 14px 40px;box-sizing:border-box}
+.dte-inner *{pointer-events:none;animation:none!important;transition:none!important}
+.dte-card{position:relative;margin-bottom:var(--gap,14px);padding-top:34px}
+.dte-card > :first-child{margin-bottom:0}
+.dte-x{pointer-events:auto!important;position:absolute;top:8px;right:-8px;z-index:5;margin-top:0;width:56px;height:56px;border-radius:50%;border:4px solid var(--bg);background:var(--red);color:#fff;font-size:30px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.dte-lbl{position:absolute;left:6px;top:0;z-index:4;font-size:20px;font-weight:600;background:var(--text);color:var(--bg);padding:3px 12px;border-radius:999px}
+.dte-hint{text-align:center;color:var(--text-3);font-size:13px;margin:0 8px 14px}
+.dte-add{color:var(--accent);font-size:22px;font-weight:600}
+</style>
+<script id="lifeos-dec3">
+/* ============ 3 Dec 2026: CATCH-UP WINDOW (5:30pm + 8pm) ============
+   A fuller version of the quick tick-off. It opens at the two tick-off times
+   (once each, the first time LifeOS is open after them), when the tick-off
+   notifications are tapped, from the quick tick-off, or from a Data tile.
+     1. Summary: what's done, what still needs ticking to be up to date, and
+        what's ticked but not logged.
+     2. Every routine task due so far with its steps and requirements to log
+        (calories, water, times, timers, notes, checklist steps).
+     3. Today's List: what could you tick off right now?
+     4. Reminders due today or overdue.
+   Finishing it counts as that tick-off being done. */
+let cuSession = null;
+function cuNowWin(){ const T = ciTimes(), n = ciNowMin(); return n >= T.bMin ? 'b' : n >= T.aMin ? 'a' : 'pre'; }
+function cuDueEntries(){
+  const now = ciNowMin(), C = ciCfg(), out = [];
+  let last = 0;
+  getTodayRoutineEntries().forEach(e=>{
+    const it = e.item; if(!it) return;
+    const m = hmToMin(it.time); if(m != null) last = m;
+    if(last > now) return;
+    if(C.skip && C.skip[it.refId]) return;
+    out.push(e);
+  });
+  return out;
+}
+function cuLive(e, date){ return (e.focusId && findFocusItem(e.focusId, date, e.id)) || null; }
+function cuState(it, date){
+  if(!it) return 'todo';
+  const st = it.type==='checklist' ? null : reqStatus(it, date);
+  if(!it.done) return 'todo';
+  return (!st || st.met) ? 'done' : 'half';
+}
+function openCatchUp(opts){
+  opts = opts || {};
+  try{ closeSheet(); }catch(e){}
+  const date = todayISO();
+  const tasks = cuDueEntries().map(e=>({focusId: e.focusId, id: e.item.id, title: e.item.title}))
+    .filter(t=>{ const it = cuLive(t, date); return cuState(it, date) !== 'done'; });
+  const list = [];
+  Object.values(state.todaysLists||{}).forEach(l=>{
+    if(!l || !Array.isArray(l.items)) return;
+    if(!(l.date===date || (l.insertRoutine && l.insertRoutine.date===date))) return;
+    l.items.slice().sort((x,y)=>(x.order||0)-(y.order||0)).forEach(x=>{ if(!x.done) list.push({date: l.date, id: x.id, title: x.title, remId: x.remId}); });
+  });
+  const rems = (state.reminders||[]).filter(r=>!r.done && !r.dismissed && r.date && r.date <= date).map(r=>r.id);
+  cuSession = {date, test: !!opts.test, auto: !!opts.auto, tasks, list: list.filter(x=>!(x.remId && rems.some(id=>String(id)===String(x.remId)))), rems, remDone: {}};
+  cuRender();
+}
+function cuNames(L){ return L.length <= 1 ? L.join('') : L.slice(0,-1).join(', ')+' and '+L[L.length-1]; }
+function cuMark(ok){ return `<span class="rq-mark ${ok?'on':''}" aria-hidden="true">${ok?CHECK_SVG:''}</span>`; }
+function cuRender(){
+  const s = cuSession; if(!s) return;
+  if(s.date !== todayISO()){ cuSession = null; closeSheet(); return; }
+  const sheetEl = document.getElementById('sheet');
+  const wasOpen = document.getElementById('sheetBackdrop').classList.contains('open') && !!sheetEl.querySelector('.cu-sheet');
+  const keep = wasOpen ? sheetEl.scrollTop : 0;
+  const date = s.date, T = ciTimes(), w = cuNowWin();
+
+  /* 1. summary of everything due so far */
+  const done = [], todo = [], half = [];
+  cuDueEntries().forEach(e=>{
+    const it = cuLive({focusId: e.focusId, id: e.item.id}, date) || e.item;
+    const k = cuState(it, date), n = plainTitle(it.title||'');
+    (k==='done' ? done : k==='half' ? half : todo).push(n);
+  });
+  const due = done.length + todo.length + half.length;
+  let sum;
+  if(!due) sum = 'Nothing in your routine is due yet.';
+  else if(!todo.length && !half.length) sum = `You're up to date. All ${due} tasks due so far are ticked and logged.`;
+  else {
+    sum = done.length ? `You've done ${escapeHtml(cuNames(done))}. ` : half.length ? `Nothing's fully done and logged yet. ` : `Nothing's ticked yet today. `;
+    if(todo.length) sum += `To be up to date you still need to tick off <b>${escapeHtml(cuNames(todo))}</b>.`;
+    if(half.length) sum += ` ${escapeHtml(cuNames(half))} ${half.length===1?'is':'are'} ticked but not fully logged.`;
+  }
+  const chips = (label, L, cls)=> L.length ? `<b>${label} · ${L.length}</b>${L.map(n=>`<span class="cu-chip ${cls}">${escapeHtml(n)}</span>`).join('')}` : '';
+  const pct = due ? Math.round(done.length/due*100) : 100;
+  let body = `<div class="section-label">${due ? done.length+' of '+due+' up to date' : 'Today so far'}</div>
+    <div class="card cu-sum"><p>${sum}</p>${due?`<div class="cu-bar"><i style="width:${pct}%"></i></div>`:''}
+      <div class="cu-chips">${chips('Still to tick', todo, 'todo')}${chips('Not logged', half, 'half')}${chips('Done', done, 'ok')}</div></div>`;
+
+  /* 2. every task still open, with its steps and requirements */
+  let left = 0;
+  if(s.tasks.length){
+    body += `<div class="section-label">Log your day</div><div class="card">` + s.tasks.map((t,i)=>{
+      const it = cuLive(t, date);
+      if(!it) return `<div class="cu-task"><div class="row" style="opacity:.55"><div class="checkbox"></div><div class="row-text"><div class="row-title">${escapeHtml(plainTitle(t.title||''))}</div><div class="row-sub">Not in an active focus, so it can't be ticked</div></div></div></div>`;
+      const k = cuState(it, date); if(k!=='done') left++;
+      const a = `'${t.focusId}','${date}','${it.id}'`;
+      const st = it.type==='checklist' ? null : reqStatus(it, date);
+      const miss0 = st ? st.rows.filter(r=>!r.ok && !r.optional).map(r=>r.label) : [];
+      const miss = miss0.length > 2 ? miss0.slice(0,2).concat(['+'+(miss0.length-2)+' more']) : miss0;
+      const when = it.time ? fmtClockTime(it.time) : (it.displayText||'');
+      const stTxt = k==='done' ? '<span class="cu-st ok">Done</span>' : k==='half' ? `<span class="cu-st half">Ticked · still log ${escapeHtml(miss.join(', ').toLowerCase())}</span>` : (miss.length ? `<span class="cu-st todo">To log: ${escapeHtml(miss.join(', ').toLowerCase())}</span>` : '<span class="cu-st todo">Not ticked</span>');
+      let inner = '';
+      if(it.type==='checklist' && Array.isArray(it.checklist) && it.checklist.length){
+        inner = `<div class="rq-steps">${it.checklist.map(c=>`<button type="button" class="rq-step ${c.done?'ok':''}" onclick="event.stopPropagation();toggleChecklistChild(${a},'${c.id}')" aria-pressed="${!!c.done}">${cuMark(c.done)}<span>${escapeHtml(plainTitle(c.title||c.text||''))}</span></button>`).join('')}</div>`;
+      } else {
+        if(st) inner += reqControlsHtml(it, t.focusId, date);
+        const hasStepsReq = taskReqList(it.refId).some(r=>r.type==='steps');
+        const steps = taskSteps(it);
+        if(steps.length && !hasStepsReq) inner += `<div class="cu-sl">Steps</div><div class="rq-steps">${steps.map(sp=>stepGroupLabel(sp)+`<button type="button" class="rq-step ${sp.done?'ok':''}" onclick="event.stopPropagation();${stepClick(sp,a)}" aria-pressed="${sp.done}">${cuMark(sp.done)}<span>${escapeHtml(sp.title)}</span></button>`).join('')}</div>`;
+        const fill = st ? st.rows.filter(r=>!r.ok && (r.type==='number'||r.type==='time') && r.def.target!=null && r.def.target!=='') : [];
+        if(fill.length) inner += `<button type="button" class="cu-fill" onclick="cuFill(${i})">Log targets: ${escapeHtml(fill.map(r=>r.type==='time' ? fmtClockTime(r.def.target) : r.def.target+' '+(r.def.unit||'')).join(' · '))}</button>`;
+      }
+      return `<div class="cu-task"><div class="row ci-row" onclick="cuTick(${i})"><div class="checkbox ${it.done?'checked':''}">${it.done?'✓':''}</div>
+        <div class="row-text"><div class="row-title ${it.done?'done':''}">${escapeHtml(plainTitle(it.title||''))}</div><div class="row-sub">${when?escapeHtml(when)+' · ':''}${stTxt}</div></div></div>${inner}</div>`;
+    }).join('') + `</div>`;
+  }
+
+  /* 3. Today's List */
+  if(s.list.length){
+    body += `<div class="section-label">Could you tick any of these off right now?</div><div class="card">` + s.list.map(e=>{
+      const l = (state.todaysLists||{})[e.date], x = l && Array.isArray(l.items) && l.items.find(y=>y.id===e.id);
+      const d = !x || !!x.done; if(!d) left++;
+      return `<div class="row ci-row" onclick="toggleTlItemDone('${e.date}','${e.id}')"><div class="checkbox ${d?'checked':''}">${d?'✓':''}</div><div class="row-text"><div class="row-title ${d?'done':''}">${escapeHtml((x&&x.title)||e.title||'')}</div>${x&&x.note?`<div class="row-sub">${escapeHtml(String(x.note).slice(0,90))}</div>`:''}</div></div>`;
+    }).join('') + `</div>`;
+  }
+
+  /* 4. Reminders */
+  if(s.rems.length){
+    body += `<div class="section-label">Reminders</div><div class="card">` + s.rems.map(id=>{
+      const r = (state.reminders||[]).find(x=>String(x.id)===String(id));
+      const d = !r || !!r.done || !!s.remDone[id];
+      const moved = r && !d && r.date > date;
+      if(!d && !moved) left++;
+      const sub = moved ? 'Moved to tomorrow' : r && r.date < date ? 'Overdue · '+fmtDM(r.date) : (r && r.time ? fmtClockTime(r.time) : 'Today');
+      return `<div class="row ci-row" ${moved?'style="opacity:.55"':''} onclick="${moved?'':`cuTickRem('${id}')`}"><div class="checkbox ${d?'checked':''}">${d?'✓':''}</div><div class="row-text"><div class="row-title ${d?'done':''}">${escapeHtml((r&&r.title)||'Reminder')}</div><div class="row-sub">${escapeHtml(sub)}</div></div>${d||moved?'':`<button type="button" class="cu-later" onclick="event.stopPropagation();snoozeReminder('${id}')">Tomorrow</button>`}</div>`;
+    }).join('') + `</div>`;
+  }
+  if(!s.tasks.length && !s.list.length && !s.rems.length) body += `<div class="ci-empty"><b>All caught up.</b><span>Nothing left to tick or log right now.</span></div>`;
+
+  const head = s.test ? 'Catch-up' : w==='b' ? fmtClockTime(T.b)+' catch-up' : w==='a' ? fmtClockTime(T.a)+' catch-up' : 'Catch-up';
+  const test = s.test ? `<div class="cu-test">🧪 <b>Test run.</b> This window now opens at ${fmtClockTime(T.a)} and ${fmtClockTime(T.b)} (the first time LifeOS is open after each), and the tick-off notifications at those times bring you here. Try ticking and logging a few things.</div>` : '';
+  openSheet(`<div class="cu-sheet">
+    <div class="sheet-header"><button class="sheet-btn" onclick="closeSheet()">Close</button><h2>${escapeHtml(head)}</h2><button class="sheet-btn bold" onclick="cuFinish()">Finish</button></div>
+    <div class="sheet-body">${test}${body}
+      <button type="button" class="btn-primary" style="margin-top:16px" onclick="cuFinish()">${left ? 'Finish · '+left+' left for later' : 'Finish · all caught up'}</button>
+    </div></div>`);
+  sheetRefreshFn = cuRender;
+  sheetEl.scrollTop = wasOpen ? keep : 0;
+}
+function cuTick(i){
+  const s = cuSession, t = s && s.tasks[i]; if(!t) return;
+  const it = cuLive(t, s.date); if(!it) return;
+  it.done = !it.done;
+  if(it.done){
+    const st = it.type==='checklist' ? null : reqStatus(it, s.date);
+    if(st && !st.met){ it.forcedDone = true; toast('Ticked. Log '+st.rows.filter(r=>!r.ok && !r.optional).map(r=>r.label.toLowerCase()).join(', ')+' when you can'); }
+    else delete it.forcedDone;
+    if(Array.isArray(it.merged)) it.merged.forEach(m=>{ m.done = true; });
+    setTimeout(()=>{ try{ celebrateTick(s.date); }catch(e){} }, 30);
+  } else { delete it.forcedDone; }
+  saveState(); render();
+}
+function cuFill(i){
+  const s = cuSession, t = s && s.tasks[i]; if(!t) return;
+  const it = cuLive(t, s.date); if(!it) return;
+  const st = reqStatus(it, s.date); if(!st) return;
+  it.req = Object.assign({}, it.req||{});
+  st.rows.forEach(r=>{ if(!r.ok && (r.type==='number'||r.type==='time') && r.def.target!=null && r.def.target!=='') it.req[r.def.id] = r.type==='number' ? Number(r.def.target) : String(r.def.target); });
+  if(it.done && reqStatus(it, s.date).met) delete it.forcedDone;
+  saveState(); render();
+}
+function cuTickRem(id){
+  const s = cuSession; if(!s) return;
+  const r = (state.reminders||[]).find(x=>String(x.id)===String(id)); if(!r) return;
+  if(r.repeat){ if(s.remDone[id]) return; s.remDone[id] = true; }
+  toggleReminder(r.id);
+}
+function cuFinish(){
+  const s = cuSession; if(!s){ closeSheet(); return; }
+  const w = cuNowWin();
+  if(w !== 'pre'){
+    if(!state.checkIns || typeof state.checkIns!=='object') state.checkIns = {};
+    const d = state.checkIns[s.date] || (state.checkIns[s.date] = {}), now = Date.now();
+    if(w==='a'){ d.a = d.a || now; d.cuA = now; } else { d.a = d.a || now; d.b = now; d.cuB = now; }
+  }
+  cuSession = null;
+  saveState(); closeSheet(); render();
+  toast(w==='a' ? 'Caught up. Next one at '+fmtClockTime(ciTimes().b) : 'Caught up for today');
+}
+(function(){
+  const _c = closeSheet;
+  closeSheet = function(){ _c.apply(this, arguments); if(!document.getElementById('sheetBackdrop').classList.contains('open')) cuSession = null; };
+})();
+
+/* ---- opening it by itself at 5:30 and 8pm, and the one-time test ---- */
+function cuBusy(){ return document.hidden || document.getElementById('sheetBackdrop').classList.contains('open') || !!document.querySelector('#syncModal,.lifeos-alert-backdrop,.lifeos-missed'); }
+function cuAutoCheck(){
+  try{
+    if(!state || cuBusy()) return;
+    const today = todayISO();
+    if(!state.checkIns || typeof state.checkIns!=='object') state.checkIns = {};
+    if(!state.cuTestDone){
+      const d = state.checkIns[today] || (state.checkIns[today] = {});
+      state.cuTestDone = Date.now();
+      const w = cuNowWin(); if(w==='a') d.cuShownA = Date.now(); if(w==='b') d.cuShownB = Date.now();
+      saveState(); openCatchUp({test:true}); return;
+    }
+    if(state.cuAutoOff || state.tickOffOff) return;
+    if(typeof activeDayOff==='function' && activeDayOff()) return;
+    const w = cuNowWin(); if(w==='pre') return;
+    const d = state.checkIns[today] || {}, k = w==='a' ? 'cuShownA' : 'cuShownB';
+    if(d[k] || (w==='a' ? d.a : d.b)) return;
+    (state.checkIns[today] = d)[k] = Date.now();
+    saveState(); openCatchUp({auto:true});
+  }catch(e){ console.error('catch-up', e); }
+}
+(function(){
+  let tries = 0;
+  const boot = ()=>{ if(typeof state==='undefined' || !state || !document.getElementById('pageWrap')){ if(++tries < 60) setTimeout(boot, 500); return; }
+    let n = 0; const go = ()=>{ if(cuBusy()){ if(++n < 40) setTimeout(go, 3000); return; } cuAutoCheck(); }; setTimeout(go, 2500); };
+  boot();
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) setTimeout(cuAutoCheck, 900); });
+  setInterval(cuAutoCheck, 60000);
+})();
+function cuToggleAuto(){ state.cuAutoOff = !state.cuAutoOff; saveState(); render(); toast(state.cuAutoOff ? 'Catch-up won\'t open by itself' : 'Catch-up opens at your tick-off times'); }
+
+/* notifications: the 5:30pm and 8pm tick-off pings (and anything set to Catch-up) open it */
+PN_GO.splice(2, 0, ['catchup','🧾 Catch-up']);
+(function(){
+  const _go = pnGo;
+  pnGo = function(where){
+    const w = String(where||'');
+    if(w==='catchup' || (w==='tickoff' && ciNowMin() >= ciTimes().aMin - 30)){
+      try{ closeSheet(); }catch(e){}
+      navTo('dashboard');
+      setTimeout(()=>{ try{ openCatchUp(); }catch(e){ console.error(e); } }, 400);
+      return;
+    }
+    return _go.apply(this, arguments);
+  };
+})();
+/* the quick tick-off gets a way into the full catch-up */
+(function(){
+  const _r = ciRenderSheet;
+  ciRenderSheet = function(){
+    _r.apply(this, arguments);
+    try{
+      const b = document.querySelector('#sheet .ci-sheet .sheet-body'); if(!b || b.querySelector('.ci-cu-link')) return;
+      b.insertAdjacentHTML('afterbegin', `<button type="button" class="ci-cu-link" onclick="openCatchUp()">🧾<span>Full catch-up<small>Log every task, its steps and requirements</small></span>›</button>`);
+    }catch(e){}
+  };
+})();
+/* Settings › Tick-off */
+(function(){
+  const _s = ciSettingsHtml;
+  ciSettingsHtml = function(){
+    const T = ciTimes();
+    return _s.apply(this, arguments) + `<div class="section-label">Catch-up window</div><div class="card">
+      ${setToggleRow('Open catch-up by itself', state.cuAutoOff ? 'Off. Open it from the tick-off or a notification' : 'On. Opens at '+fmtClockTime(T.a)+' and '+fmtClockTime(T.b)+', once each, the first time LifeOS is open', !state.cuAutoOff, 'cuToggleAuto()')}
+      <div class="row" style="cursor:pointer" onclick="openCatchUp()"><div class="row-text"><div class="row-title" style="color:var(--accent)">Open catch-up now</div><div class="row-sub">What's done, what's left, and everything to log</div></div><div class="chevron">›</div></div>
+      <div class="row" style="cursor:pointer" onclick="openCatchUp({test:true})"><div class="row-text"><div class="row-title">Run the test again</div></div><div class="chevron">›</div></div>
+    </div>`;
+  };
+})();
+/* number boxes in the quick tick-off take decimals too (e.g. 0.5 L) */
+(function(){ const _l = ciLogHtml; ciLogHtml = function(){ return String(_l.apply(this, arguments)).replace(/type="number" inputmode="numeric"/g, 'type="number" inputmode="decimal" step="any"'); }; })();
+
+/* ============ 3 Dec 2026: DASHBOARD TILES EDITOR ============
+   Settings › Display › Dashboard tiles shows a small copy of the Dashboard.
+   Tap ✕ on a card to take it off; anything taken off, plus new Data tiles
+   (water, calories, up to date, gym streak, Today's List, reminders, week,
+   pet, savings, sales, perfect days), can be added from the list underneath.
+     state.dashHidden = {cardKey:true}
+     state.dashTiles  = ['water','kcal',...]  (order = order on the Dashboard) */
+const DT_NAMES = {'gm-card':'XP level','fcd':'Focus cards','sq':'Quote','sm-mf':'Main focus','dz-mf':'Main focus','ctx':'Day info','un':'Up next','ci-btn':'Tick-off button','dz-routine':'Routine','hm':'Heat map','more-fold':'Everything else','dx-grid':'Data tiles','dz-notice':'Notice','gm':'XP level'};
+function dtName(k){ return DT_NAMES[k] || DT_NAMES[String(k).replace(/-\d+$/,'')] || k; }
+function dtReqSum(id){
+  let got = 0, goal = 0;
+  getTodayRoutineEntries().forEach(e=>{
+    const live = e.focusId ? findFocusItem(e.focusId, todayISO(), e.item.id) : null, it = live || e.item;
+    taskReqList(it.refId).forEach(r=>{ if(r.id===id && r.type==='number'){ goal += Number(r.target)||0; got += Number((it.req||{})[r.id])||0; } });
+  });
+  return {got: Math.round(got*100)/100, goal};
+}
+const DX_TILES = {
+  water:  {name:'Water', ic:'💧', go:"openCatchUp()", v:()=>{ const s = dtReqSum('water'); return {big: s.got+' L', sub: s.goal ? 'of '+s.goal+' L today' : 'No water targets', pct: s.goal ? s.got/s.goal : null}; }},
+  kcal:   {name:'Calories', ic:'🔥', go:"openCatchUp()", v:()=>{ const s = dtReqSum('kcal'); return {big: s.got.toLocaleString(), sub: s.goal ? 'of '+s.goal.toLocaleString()+' kcal' : 'No calorie targets', pct: s.goal ? s.got/s.goal : null}; }},
+  catchup:{name:'Up to date', ic:'🧾', go:"openCatchUp()", v:()=>{ const L = cuDueEntries(); const d = L.filter(e=>cuState(cuLive({focusId:e.focusId,id:e.item.id}, todayISO()) || e.item, todayISO())==='done').length; return {big: d+'/'+L.length, sub: L.length - d ? (L.length-d)+' to catch up' : 'All caught up', pct: L.length ? d/L.length : 1}; }},
+  streak: {name:'Gym streak', ic:'🏋️', go:"navTo('workout')", v:()=>{ const n = wkStreak(); return {big: String(n), sub: n===1 ? 'day in a row' : 'days in a row'}; }},
+  list:   {name:"Today's List", ic:'📝', go:"openActivity('today')", v:()=>{ const l = (state.todaysLists||{})[todayISO()], L = l && Array.isArray(l.items) ? l.items : []; const d = L.filter(x=>x.done).length; return {big: L.length ? d+'/'+L.length : '0', sub: L.length ? (L.length-d)+' left' : 'Nothing planned', pct: L.length ? d/L.length : null}; }},
+  rem:    {name:'Reminders', ic:'🔔', go:"openActivity('remind')", v:()=>{ const t = todayISO(), R = (state.reminders||[]).filter(r=>!r.done && !r.dismissed && r.date && r.date <= t); const late = R.filter(r=>r.date < t).length; return {big: String(R.length), sub: late ? late+' overdue' : 'due today'}; }},
+  week:   {name:'This week', ic:'📈', go:"openActivity('timeline')", v:()=>{ const p = tlWeekPct(); return {big: p==null ? '–' : p+'%', sub: 'of tasks done', pct: p==null ? null : p/100}; }},
+  pet:    {name:'My Pet', ic:'🐾', go:"openActivity('timeline')", v:()=>{ const p = petGet(); return p ? {big: escapeHtml(p.name||'Pet'), sub: 'is '+petMoodWord()} : {big:'–', sub:'Pick a pet'}; }},
+  save:   {name:'Savings', ic:'🫙', go:"openActivity('save')", v:()=>{ const g = savingsPriority(); if(!g) return {big:'$0', sub:'Start a savings goal'}; const s = savingsTotal(g), goal = Number(g.target||0); return {big: svMoney(s), sub: escapeHtml(g.label||'Savings')+(goal ? ' · of '+money(goal) : ''), pct: goal ? s/goal : null}; }},
+  sales:  {name:'Sales', ic:'💰', go:"openActivity('sales')", v:()=>{ const S = salesStats(); return {big: money(S.week.rev), sub: 'this week · '+S.week.n+' sale'+(S.week.n===1?'':'s')}; }},
+  perfect:{name:'Perfect days', ic:'⭐', go:"openActivity('history')", v:()=>{ const n = computePerfectDayStreak(); return {big: String(n), sub: n===1 ? 'day in a row' : 'days in a row'}; }}
+};
+function dtTiles(){ return (Array.isArray(state.dashTiles) ? state.dashTiles : []).filter(k=>DX_TILES[k]); }
+function dtHidden(){ return (state.dashHidden && typeof state.dashHidden==='object') ? state.dashHidden : {}; }
+function dxGridHtml(){
+  const L = dtTiles(); if(!L.length) return '';
+  return `<div class="dx-grid">${L.map(k=>{
+    const t = DX_TILES[k]; let v;
+    try{ v = t.v() || {}; }catch(e){ v = {big:'–', sub:''}; }
+    const p = v.pct==null ? null : Math.max(0, Math.min(1, v.pct));
+    return `<button type="button" class="dx-t" onclick="${t.go}"><span class="dx-k">${t.ic} ${escapeHtml(t.name)}</span><span class="dx-v">${v.big}</span><span class="dx-s">${v.sub||''}</span>${p==null?'':`<i class="dx-p" style="width:${Math.round(p*100)}%"></i>`}</button>`;
+  }).join('')}</div>`;
+}
+function dtApply(){
+  const el = document.getElementById('page-dashboard'); if(!el) return;
+  const old = el.querySelector(':scope > .dx-grid'); if(old) old.remove();
+  const html = dxGridHtml();
+  if(html && el.querySelector(':scope > .sh')){
+    const anchor = el.querySelector(':scope > .dz-routine') || el.querySelector(':scope > .hm') || el.querySelector(':scope > .more-fold');
+    if(anchor) anchor.insertAdjacentHTML('beforebegin', html); else el.insertAdjacentHTML('beforeend', html);
+  }
+  try{ dashApplyOrder(); }catch(e){ console.error(e); }
+  const H = dtHidden();
+  Array.from(el.children).forEach(c=>{ const k = c.dataset && c.dataset.drag; c.classList.toggle('dash-off', !!(k && H[k])); });
+}
+(function(){
+  const _rd = renderDashboard;
+  renderDashboard = function(){ const r = _rd.apply(this, arguments); try{ dtApply(); }catch(e){ console.error('dash tiles', e); } return r; };
+})();
+/* ---- the editor ---- */
+function openDashTiles(){
+  try{ closeSheet(); }catch(e){}
+  try{ renderDashboard(); }catch(e){}
+  const H = dtHidden(), on = dtTiles();
+  const offCards = Object.keys(H).filter(k=>H[k] && k!=='dx-grid');
+  const addRows = offCards.map(k=>`<div class="row" style="cursor:pointer" onclick="dtShow('${k}')"><div class="row-text"><div class="row-title">${escapeHtml(dtName(k))}</div><div class="row-sub">Dashboard card you took off</div></div><span class="dte-add">+</span></div>`).join('')
+    + Object.keys(DX_TILES).filter(k=>on.indexOf(k)<0).map(k=>{ const t = DX_TILES[k]; let v = {}; try{ v = t.v()||{}; }catch(e){}
+      return `<div class="row" style="cursor:pointer" onclick="dtAdd('${k}')"><div class="row-text"><div class="row-title">${t.ic} ${escapeHtml(t.name)}</div><div class="row-sub">Data tile · now: ${String(v.big||'–').replace(/<[^>]*>/g,'')} ${String(v.sub||'').replace(/<[^>]*>/g,'')}</div></div><span class="dte-add">+</span></div>`; }).join('');
+  openSheet(`<div class="dte-sheet">
+    <div class="sheet-header"><button class="sheet-btn" onclick="closeSheet()">Close</button><h2>Dashboard tiles</h2><button class="sheet-btn bold" onclick="closeSheet()">Done</button></div>
+    <div class="sheet-body">
+      <p class="dte-hint">Tap ✕ to take a card off your Dashboard. Hold and drag cards on the Dashboard itself to move them.</p>
+      <div class="dte-frame"><div class="dte-scroll"><div class="dte-inner" id="dteInner"></div></div></div>
+      ${on.length ? `<div class="section-label">Your data tiles</div><div class="card">${on.map((k,i)=>`<div class="row"><div class="row-text"><div class="row-title">${DX_TILES[k].ic} ${escapeHtml(DX_TILES[k].name)}</div></div>${i?`<button type="button" class="sheet-btn" onclick="dtMove('${k}',-1)" aria-label="Move up">↑</button>`:''}<button type="button" class="sheet-btn" style="color:var(--red)" onclick="dtRemove('${k}')" aria-label="Remove">✕</button></div>`).join('')}</div>` : ''}
+      <div class="section-label">Add to Dashboard</div>
+      <div class="card">${addRows || '<div class="row"><div class="row-text"><div class="row-sub">Everything is already on your Dashboard</div></div></div>'}</div>
+    </div></div>`);
+  sheetRefreshFn = null;
+  dtFillPreview();
+}
+function dtFillPreview(){
+  const box = document.getElementById('dteInner'), src = document.getElementById('page-dashboard'); if(!box || !src) return;
+  const H = dtHidden();
+  Array.from(src.children).forEach(c=>{
+    if(c.classList.contains('topbar') || c.classList.contains('sd-switch')) return;
+    const k = c.dataset && c.dataset.drag;
+    if(k && H[k]) return;
+    const cl = c.cloneNode(true);
+    cl.removeAttribute('id'); cl.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
+    cl.querySelectorAll('[onclick],[data-hold],[data-drag]').forEach(x=>{ x.removeAttribute('onclick'); x.removeAttribute('data-hold'); x.removeAttribute('data-drag'); });
+    cl.removeAttribute('onclick'); cl.removeAttribute('data-hold'); cl.removeAttribute('data-drag'); cl.classList.remove('dash-off');
+    if(!k){ box.appendChild(cl); return; }
+    const w = document.createElement('div'); w.className = 'dte-card';
+    w.appendChild(cl);
+    w.insertAdjacentHTML('beforeend', `<span class="dte-lbl">${escapeHtml(dtName(k))}</span><button type="button" class="dte-x" aria-label="Take off ${escapeHtml(dtName(k))}" onclick="dtHide('${k}')">✕</button>`);
+    box.appendChild(w);
+    if(cl.offsetHeight < 2) w.remove(); // hidden by the current design anyway
+  });
+}
+function dtHide(k){
+  const sc = document.querySelector('.dte-scroll'), keep = sc ? sc.scrollTop : 0;
+  if(k==='dx-grid'){ state.dashTiles = []; }
+  else { if(!state.dashHidden || typeof state.dashHidden!=='object') state.dashHidden = {}; state.dashHidden[k] = true; }
+  saveState(); render(); openDashTiles(); toast(dtName(k)+' taken off');
+  const s2 = document.querySelector('.dte-scroll'); if(s2) s2.scrollTop = keep;
+}
+function dtShow(k){ if(state.dashHidden) delete state.dashHidden[k]; saveState(); render(); openDashTiles(); toast(dtName(k)+' is back'); }
+function dtAdd(k){ const L = dtTiles(); if(L.indexOf(k)<0) L.push(k); state.dashTiles = L; saveState(); render(); openDashTiles(); toast(DX_TILES[k].name+' added'); }
+function dtRemove(k){ state.dashTiles = dtTiles().filter(x=>x!==k); saveState(); render(); openDashTiles(); }
+function dtMove(k, d){ const L = dtTiles(), i = L.indexOf(k), j = i+d; if(i<0 || j<0 || j>=L.length) return; L.splice(i,1); L.splice(j,0,k); state.dashTiles = L; saveState(); render(); openDashTiles(); }
+/* Settings › Display */
+(function(){
+  const _a = actLayoutSettingHtml;
+  actLayoutSettingHtml = function(){
+    const H = dtHidden(), n = Object.keys(H).filter(k=>H[k]).length, t = dtTiles().length;
+    return `<div class="section-label">Dashboard tiles</div><div class="card"><div class="row" style="cursor:pointer" onclick="openDashTiles()"><div class="row-text"><div class="row-title">Edit Dashboard tiles</div><div class="row-sub">A small view of your Dashboard. Tap ✕ to take cards off, add data tiles${n||t ? ' · '+[t?t+' data tile'+(t===1?'':'s'):'', n?n+' card'+(n===1?'':'s')+' off':''].filter(Boolean).join(', ') : ''}</div></div><div class="chevron">›</div></div></div>` + _a.apply(this, arguments);
+  };
+})();
+</script>
+
 </body></html>
