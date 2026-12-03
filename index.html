@@ -3188,105 +3188,102 @@ html.di-on #diHalo{display:block;}
 </head>
 <body>
 <div id="bootSplash" aria-hidden="true">
+<script>
+/* Match the loading screen to your theme before anything paints: read the
+   saved design, light/dark and accent straight from this device's copy. */
+(function(){
+  try{
+    var raw = localStorage.getItem('lifeos-state-v2-skills-fixed'); if(!raw) return;
+    var s = JSON.parse(raw), r = document.documentElement;
+    var dark = s.theme==='auto' ? (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) : s.theme==='dark';
+    r.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var d = s.design || 'ember', simple = d==='simple' || String(d).indexOf('simple-')===0;
+    r.setAttribute('data-design', simple ? 'simple' : d);
+    if(simple) r.setAttribute('data-variant', d);
+    if(s.accent) r.style.setProperty('--accent', s.accent);
+  }catch(e){}
+})();
+</script>
 <style>
-/* ============ 3 Dec 2026: LOADING SCREEN ============
-   Paints before the rest of LifeOS loads: drifting colour glows, three rings
-   spinning at different speeds around a pulsing core, the LifeOS letters
-   rising in, a greeting and a loading bar. When the app is ready the rings
-   burst outwards and the screen opens in a circle to show the Dashboard. */
-#bootSplash{position:fixed;inset:0;z-index:2147483000;background:#050507;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;clip-path:circle(150% at 50% 46%);-webkit-clip-path:circle(150% at 50% 46%)}
-#bootSplash .bs-glow{position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(60px);opacity:.55;mix-blend-mode:screen;will-change:transform}
-#bootSplash .g1{background:radial-gradient(circle,#ff6a3d 0,transparent 62%);left:-30vmax;top:-25vmax;animation:bsDrift1 7s ease-in-out infinite alternate}
-#bootSplash .g2{background:radial-gradient(circle,#7b5cff 0,transparent 62%);right:-32vmax;bottom:-28vmax;animation:bsDrift2 8s ease-in-out infinite alternate}
-#bootSplash .g3{background:radial-gradient(circle,#19d3c5 0,transparent 60%);width:50vmax;height:50vmax;left:20%;bottom:-30vmax;opacity:.35;animation:bsDrift3 9s ease-in-out infinite alternate}
-#bootSplash .bs-grid{position:absolute;inset:-50%;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:44px 44px;transform:perspective(500px) rotateX(62deg) translateY(10%);animation:bsGrid 3s linear infinite;-webkit-mask-image:radial-gradient(ellipse at 50% 60%,#000 10%,transparent 60%);mask-image:radial-gradient(ellipse at 50% 60%,#000 10%,transparent 60%)}
-#bootSplash .bs-core{position:relative;width:min(56vw,230px);height:min(56vw,230px);display:flex;align-items:center;justify-content:center;animation:bsIn .9s cubic-bezier(.2,.9,.2,1) both}
-#bootSplash svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#bootSplash .r1{transform-origin:50% 50%;animation:bsSpin 2.4s linear infinite}
-#bootSplash .r2{transform-origin:50% 50%;animation:bsSpin 3.6s linear infinite reverse}
-#bootSplash .r3{transform-origin:50% 50%;animation:bsSpin 6s linear infinite}
-#bootSplash .r1 circle{stroke-dasharray:120 420;stroke-dashoffset:0;animation:bsDash 2.4s ease-in-out infinite}
-#bootSplash .bs-orb{position:absolute;width:30%;height:30%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0,#ffd2b8 18%,#ff6a3d 46%,#7b5cff 100%);box-shadow:0 0 40px 8px rgba(255,106,61,.55),0 0 90px 20px rgba(123,92,255,.35);animation:bsPulse 1.6s ease-in-out infinite}
-#bootSplash .bs-dot{position:absolute;top:50%;left:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;box-shadow:0 0 12px 3px #fff;animation:bsOrbit 1.8s linear infinite}
-#bootSplash .bs-dot.d2{animation-duration:2.7s;animation-direction:reverse;width:6px;height:6px;margin:-3px;background:#19d3c5;box-shadow:0 0 12px 3px #19d3c5}
-#bootSplash .bs-name{margin-top:34px;font-size:40px;font-weight:800;letter-spacing:-.03em;display:flex;gap:1px}
-#bootSplash .bs-name span{display:inline-block;opacity:0;transform:translateY(26px) scale(.8);filter:blur(8px);animation:bsLetter .7s cubic-bezier(.2,1.3,.4,1) forwards}
-#bootSplash .bs-name .os{background:linear-gradient(90deg,#ff6a3d,#ff3d8b 50%,#7b5cff);-webkit-background-clip:text;background-clip:text;color:transparent}
-#bootSplash .bs-hi{margin-top:6px;font-size:15px;color:rgba(255,255,255,.62);opacity:0;animation:bsFade .6s .75s forwards}
-#bootSplash .bs-bar{position:relative;margin-top:26px;width:min(52vw,200px);height:3px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;opacity:0;animation:bsFade .5s .5s forwards}
-#bootSplash .bs-bar i{position:absolute;inset:0;width:0;border-radius:3px;background:linear-gradient(90deg,#ff6a3d,#ff3d8b,#7b5cff);box-shadow:0 0 12px #ff3d8b;transition:width .35s ease}
-#bootSplash .bs-bar b{position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:bsShine 1.1s linear infinite}
-#bootSplash .bs-msg{margin-top:12px;height:16px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.42);font-variant-numeric:tabular-nums}
-#bootSplash.out{animation:bsOpen .75s cubic-bezier(.7,0,.2,1) .25s forwards;pointer-events:none}
-#bootSplash.out .bs-core{animation:bsBurst .7s cubic-bezier(.5,0,.2,1) forwards}
-#bootSplash.out .bs-name,#bootSplash.out .bs-hi,#bootSplash.out .bs-bar,#bootSplash.out .bs-msg{transition:opacity .3s,transform .4s;opacity:0!important;transform:translateY(14px)}
-@keyframes bsIn{from{opacity:0;transform:scale(.4) rotate(-90deg)}to{opacity:1;transform:none}}
-@keyframes bsSpin{to{transform:rotate(360deg)}}
-@keyframes bsDash{0%{stroke-dasharray:20 520}50%{stroke-dasharray:260 280}100%{stroke-dasharray:20 520}}
-@keyframes bsPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
-@keyframes bsOrbit{from{transform:rotate(0) translateX(calc(min(56vw,230px)*.39)) rotate(0)}to{transform:rotate(360deg) translateX(calc(min(56vw,230px)*.39)) rotate(-360deg)}}
-@keyframes bsLetter{to{opacity:1;transform:none;filter:none}}
+/* ============ LOADING SCREEN (themed) ============
+   Your theme's background with a soft accent glow, the LifeOS mark on a
+   glass tile (its ring draws in, then the tick), a light sweep across the
+   tile, the name and greeting, and a hairline loading bar. When the app is
+   ready the tile lifts and the whole screen dissolves into the Dashboard. */
+#bootSplash{position:fixed;inset:0;z-index:2147483000;background:var(--bg,#0b0b0d);color:var(--text,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;font-family:var(--font,-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif);-webkit-font-smoothing:antialiased}
+#bootSplash .bs-glow{position:absolute;left:50%;top:44%;width:120vmax;height:120vmax;transform:translate(-50%,-50%);background:radial-gradient(circle,color-mix(in srgb,var(--accent,#fff) 16%,transparent) 0,transparent 42%);animation:bsBreath 3.2s ease-in-out infinite;pointer-events:none}
+#bootSplash .bs-vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,transparent 40%,color-mix(in srgb,var(--bg,#000) 70%,#000) 120%);opacity:.6;pointer-events:none}
+#bootSplash .bs-tile{position:relative;width:112px;height:112px;border-radius:30px;background:linear-gradient(160deg,color-mix(in srgb,var(--card,#1c1c1f) 92%,#fff) 0%,var(--card,#1c1c1f) 55%,color-mix(in srgb,var(--card,#1c1c1f) 85%,#000) 100%);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 0 0 1px color-mix(in srgb,var(--text,#fff) 8%,transparent),0 24px 60px -12px rgba(0,0,0,.55),0 0 80px -10px color-mix(in srgb,var(--accent,#fff) 35%,transparent);display:flex;align-items:center;justify-content:center;overflow:hidden;opacity:0;transform:translateY(14px) scale(.86);animation:bsTile .9s cubic-bezier(.16,1,.3,1) .05s forwards}
+#bootSplash .bs-tile::after{content:"";position:absolute;inset:-40%;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.16) 50%,transparent 60%);transform:translateX(-80%);animation:bsSheen 2.6s cubic-bezier(.4,0,.2,1) .9s infinite}
+#bootSplash svg{width:70px;height:70px;overflow:visible}
+#bootSplash .bs-track{stroke:color-mix(in srgb,var(--text,#fff) 12%,transparent)}
+#bootSplash .bs-ring{stroke:var(--accent,#fff);stroke-dasharray:189;stroke-dashoffset:189;transform:rotate(-90deg);transform-origin:50% 50%;animation:bsRing 1.25s cubic-bezier(.65,0,.35,1) .35s forwards;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--accent,#fff) 60%,transparent))}
+#bootSplash .bs-tick{stroke:var(--text,#fff);stroke-dasharray:44;stroke-dashoffset:44;animation:bsTick .5s cubic-bezier(.3,1.4,.5,1) 1.35s forwards}
+#bootSplash .bs-name{margin-top:26px;font-size:26px;font-weight:700;letter-spacing:.01em;opacity:0;transform:translateY(8px);animation:bsUp .8s cubic-bezier(.16,1,.3,1) .55s forwards}
+#bootSplash .bs-name em{font-style:normal;color:var(--accent,#fff)}
+#bootSplash .bs-hi{margin-top:6px;font-size:14px;color:var(--text-3,rgba(255,255,255,.5));letter-spacing:.01em;opacity:0;transform:translateY(6px);animation:bsUp .8s cubic-bezier(.16,1,.3,1) .75s forwards}
+#bootSplash .bs-bar{position:absolute;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));width:120px;height:2px;margin-left:-60px;border-radius:2px;background:color-mix(in srgb,var(--text,#fff) 10%,transparent);overflow:hidden;opacity:0;animation:bsFade .6s .9s forwards}
+#bootSplash .bs-bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:2px;background:var(--accent,#fff);transition:width .4s cubic-bezier(.4,0,.2,1)}
+#bootSplash .bs-msg{position:absolute;left:0;right:0;bottom:calc(80px + env(safe-area-inset-bottom,0px));text-align:center;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3,rgba(255,255,255,.45));opacity:0;animation:bsFade .6s 1s forwards}
+#bootSplash .bs-msg span{display:inline-block;transition:opacity .25s,transform .25s}
+#bootSplash .bs-msg span.sw{opacity:0;transform:translateY(-4px)}
+#bootSplash.out{animation:bsOut .65s cubic-bezier(.4,0,.2,1) .18s forwards;pointer-events:none}
+#bootSplash.out .bs-tile{animation:bsLift .7s cubic-bezier(.5,0,.2,1) forwards}
+#bootSplash.out .bs-name,#bootSplash.out .bs-hi,#bootSplash.out .bs-bar,#bootSplash.out .bs-msg{transition:opacity .25s;opacity:0!important}
+@keyframes bsTile{to{opacity:1;transform:none}}
+@keyframes bsRing{to{stroke-dashoffset:0}}
+@keyframes bsTick{to{stroke-dashoffset:0}}
+@keyframes bsUp{to{opacity:1;transform:none}}
 @keyframes bsFade{to{opacity:1}}
-@keyframes bsShine{from{left:-40%}to{left:100%}}
-@keyframes bsGrid{to{background-position:0 44px,0 0}}
-@keyframes bsDrift1{to{transform:translate(18vmax,14vmax) scale(1.2)}}
-@keyframes bsDrift2{to{transform:translate(-16vmax,-12vmax) scale(1.15)}}
-@keyframes bsDrift3{to{transform:translate(-10vmax,-8vmax) scale(1.3)}}
-@keyframes bsBurst{0%{transform:scale(1);opacity:1}35%{transform:scale(.82);opacity:1}100%{transform:scale(5);opacity:0;filter:blur(6px)}}
-@keyframes bsOpen{from{clip-path:circle(150% at 50% 46%);-webkit-clip-path:circle(150% at 50% 46%)}to{clip-path:circle(0% at 50% 46%);-webkit-clip-path:circle(0% at 50% 46%)}}
-@media (prefers-reduced-motion:reduce){#bootSplash *{animation-duration:.01s!important;animation-iteration-count:1!important}#bootSplash.out{animation:bsFadeOut .3s forwards}}
-@keyframes bsFadeOut{to{opacity:0}}
+@keyframes bsSheen{0%{transform:translateX(-80%)}60%,100%{transform:translateX(80%)}}
+@keyframes bsBreath{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}}
+@keyframes bsLift{0%{transform:none}30%{transform:scale(.94)}100%{transform:scale(1.35);opacity:0;filter:blur(4px)}}
+@keyframes bsOut{to{opacity:0;transform:scale(1.04);filter:blur(10px)}}
+@media (prefers-reduced-motion:reduce){#bootSplash *,#bootSplash *::after{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 </style>
-<div class="bs-glow g1"></div><div class="bs-glow g2"></div><div class="bs-glow g3"></div><div class="bs-grid"></div>
-<div class="bs-core">
-  <svg viewBox="0 0 200 200">
-    <defs>
-      <linearGradient id="bsG1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6a3d"/><stop offset=".5" stop-color="#ff3d8b"/><stop offset="1" stop-color="#7b5cff"/></linearGradient>
-      <linearGradient id="bsG2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#19d3c5"/><stop offset="1" stop-color="#7b5cff"/></linearGradient>
-    </defs>
-    <g class="r3"><circle cx="100" cy="100" r="96" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="1" stroke-dasharray="2 7"/></g>
-    <g class="r2"><circle cx="100" cy="100" r="78" fill="none" stroke="url(#bsG2)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="70 60 20 60"/></g>
-    <g class="r1"><circle cx="100" cy="100" r="88" fill="none" stroke="url(#bsG1)" stroke-width="5" stroke-linecap="round"/></g>
+<div class="bs-glow"></div><div class="bs-vig"></div>
+<div class="bs-tile">
+  <svg viewBox="0 0 70 70" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <circle class="bs-track" cx="35" cy="35" r="30" stroke-width="6"/>
+    <circle class="bs-ring" cx="35" cy="35" r="30" stroke-width="6"/>
+    <path class="bs-tick" d="M22 36.5l9 9 17-19" stroke-width="7"/>
   </svg>
-  <div class="bs-orb"></div><div class="bs-dot"></div><div class="bs-dot d2"></div>
 </div>
-<div class="bs-name"><span style="animation-delay:.25s">L</span><span style="animation-delay:.31s">i</span><span style="animation-delay:.37s">f</span><span style="animation-delay:.43s">e</span><span class="os" style="animation-delay:.55s">O</span><span class="os" style="animation-delay:.61s">S</span></div>
+<div class="bs-name">Life<em>OS</em></div>
 <div class="bs-hi" id="bsHi"></div>
-<div class="bs-bar"><i id="bsBar"></i><b></b></div>
-<div class="bs-msg" id="bsMsg"></div>
+<div class="bs-msg"><span id="bsMsg"></span></div>
+<div class="bs-bar"><i id="bsBar"></i></div>
 <script>
 (function(){
   var el = document.getElementById('bootSplash'), t0 = Date.now(), done = false;
   var h = new Date().getHours();
   try{ document.getElementById('bsHi').textContent = (h<12?'Good morning':h<18?'Good afternoon':'Good evening') + ', Luke'; }catch(e){}
-  try{ document.querySelector('meta[name="theme-color"]').setAttribute('content','#050507'); }catch(e){}
-  var msgs = ['Waking up your day','Loading your routine','Counting your streak','Syncing your devices','Lining up what\'s next'];
-  var mi = 0, msgEl = document.getElementById('bsMsg'), bar = document.getElementById('bsBar'), pct = 6;
-  function msg(){ if(msgEl) msgEl.textContent = msgs[mi++ % msgs.length]; }
-  msg();
-  var mt = setInterval(msg, 650);
+  try{ var bg = getComputedStyle(el).backgroundColor; document.querySelector('meta[name="theme-color"]').setAttribute('content', bg); }catch(e){}
+  var msgs = ['Loading your routine','Counting your streak','Syncing your devices','Lining up what’s next'];
+  var mi = 0, msgEl = document.getElementById('bsMsg'), bar = document.getElementById('bsBar'), pct = 4;
+  function msg(t){ if(!msgEl) return; msgEl.classList.add('sw'); setTimeout(function(){ msgEl.textContent = t || msgs[mi++ % msgs.length]; msgEl.classList.remove('sw'); }, 220); }
+  if(msgEl) msgEl.textContent = msgs[mi++];
+  var mt = setInterval(msg, 900);
   function ready(){ try{ return typeof state!=='undefined' && state && document.querySelector('#page-dashboard > *'); }catch(e){ return false; } }
   function finish(){
     if(done) return; done = true;
     clearInterval(mt); clearInterval(pt);
     if(bar) bar.style.width = '100%';
-    if(msgEl) msgEl.textContent = 'Ready';
+    msg('Ready');
     setTimeout(function(){
       el.classList.add('out');
-      try{ var m = document.querySelector('meta[name="theme-color"]'); m && m.setAttribute('content', getComputedStyle(document.body).backgroundColor || '#000'); }catch(e){}
-      setTimeout(function(){ try{ if(typeof fxEnter==='function') fxEnter(); }catch(e){} }, 520);
-      setTimeout(function(){ if(el && el.parentNode) el.parentNode.removeChild(el); }, 1150);
-    }, 220);
+      setTimeout(function(){ try{ if(typeof fxEnter==='function') fxEnter(); }catch(e){} }, 420);
+      setTimeout(function(){ if(el && el.parentNode) el.parentNode.removeChild(el); }, 900);
+    }, 300);
   }
   var pt = setInterval(function(){
     var up = ready();
-    pct = Math.min(up ? 100 : 92, pct + (up ? 30 : Math.max(1.5, (92-pct)*0.12)));
+    pct = Math.min(up ? 100 : 90, pct + (up ? 25 : Math.max(1, (90-pct)*0.1)));
     if(bar) bar.style.width = pct + '%';
     var age = Date.now() - t0;
-    if((up && age > 1900) || age > 6000) finish();
-  }, 110);
-  el.addEventListener('click', function(){ if(Date.now()-t0 > 700) finish(); });
-  window.bootSplashReplay = function(){ location.reload(); };
+    if((up && age > 2000) || age > 6500) finish();
+  }, 120);
+  el.addEventListener('click', function(){ if(Date.now()-t0 > 600) finish(); });
 })();
 </script>
 </div>
@@ -20647,6 +20644,12 @@ function reqDraftEveryShift(i){
 .cue-cap{position:absolute;left:0;right:0;bottom:-20px;text-align:center;font-size:11px;color:var(--text-3)}
 .cue-in{width:100%;border:0;background:none;color:var(--text);font:inherit;font-size:16px;outline:none;padding:4px 0}
 .cue-time{border:0;background:var(--fill);color:var(--text);font:inherit;font-size:15px;border-radius:10px;padding:7px 10px}
+/* routine: no box around each part of the day, every task is its own pill */
+[data-design="simple"] .rs .rt-grid{display:flex!important;flex-direction:column;gap:8px;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important}
+[data-design="simple"] .rs .rt,[data-design="simple"] .rs .rt.next,[data-design="simple"] .rs .rt.done,[data-design="simple"] .rs .rt.open{background:var(--card)!important;border:0!important;border-bottom:0!important;border-radius:999px!important;box-shadow:var(--shadow)!important;overflow:hidden}
+[data-design="simple"] .rs .rt.next{background:color-mix(in srgb,var(--accent) 9%,var(--card))!important}
+[data-design="simple"] .rs .rt.open{border-radius:28px!important}
+[data-design="simple"] .rs .rt-face{padding-left:12px;padding-right:10px}
 /* quote card: keep the quote marks off the top edge */
 [data-design="simple"] .sq{padding-top:22px}
 [data-design="simple"] .sq::before{top:12px}
