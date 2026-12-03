@@ -3259,11 +3259,11 @@ html.di-on #diHalo{display:block;}
   var h = new Date().getHours();
   try{ document.getElementById('bsHi').textContent = (h<12?'Good morning':h<18?'Good afternoon':'Good evening') + ', Luke'; }catch(e){}
   try{ var bg = getComputedStyle(el).backgroundColor; document.querySelector('meta[name="theme-color"]').setAttribute('content', bg); }catch(e){}
-  var msgs = ['Loading your routine','Counting your streak','Syncing your devices','Lining up what’s next'];
+  var msgs = ['Loading your routine','Counting your streak','Checking your workout','Syncing your devices','Lining up what’s next'];
   var mi = 0, msgEl = document.getElementById('bsMsg'), bar = document.getElementById('bsBar'), pct = 4;
   function msg(t){ if(!msgEl) return; msgEl.classList.add('sw'); setTimeout(function(){ msgEl.textContent = t || msgs[mi++ % msgs.length]; msgEl.classList.remove('sw'); }, 220); }
   if(msgEl) msgEl.textContent = msgs[mi++];
-  var mt = setInterval(msg, 900);
+  var mt = setInterval(msg, 1100);
   function ready(){ try{ return typeof state!=='undefined' && state && document.querySelector('#page-dashboard > *'); }catch(e){ return false; } }
   function finish(){
     if(done) return; done = true;
@@ -3281,7 +3281,7 @@ html.di-on #diHalo{display:block;}
     pct = Math.min(up ? 100 : 90, pct + (up ? 25 : Math.max(1, (90-pct)*0.1)));
     if(bar) bar.style.width = pct + '%';
     var age = Date.now() - t0;
-    if((up && age > 2000) || age > 6500) finish();
+    if((up && age > 5000) || age > 8000) finish();
   }, 120);
   el.addEventListener('click', function(){ if(Date.now()-t0 > 600) finish(); });
 })();
@@ -20650,6 +20650,7 @@ function reqDraftEveryShift(i){
 [data-design="simple"] .rs .rt.next{background:color-mix(in srgb,var(--accent) 9%,var(--card))!important}
 [data-design="simple"] .rs .rt.open{border-radius:28px!important}
 [data-design="simple"] .rs .rt-face{padding-left:12px;padding-right:10px}
+html .rs,html[data-cards] .rs,html .dz-routine,html #todayRoutineCard{border:0!important;background:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 /* quote card: keep the quote marks off the top edge */
 [data-design="simple"] .sq{padding-top:22px}
 [data-design="simple"] .sq::before{top:12px}
