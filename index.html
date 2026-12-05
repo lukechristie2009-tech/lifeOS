@@ -21463,8 +21463,8 @@ function dtMove(k, d){ const L = dtTiles(), i = L.indexOf(k), j = i+d; if(i<0 ||
 </script>
 <style id="lifeos-dec5-css">
 /* ---- 5 Dec 2026: tappable Dashboard cards ---- */
-#page-dashboard > .dz-tap{cursor:pointer;transition:transform .18s cubic-bezier(.2,.8,.2,1)}
-#page-dashboard > .dz-tap.dz-press{transform:scale(.975)}
+html:not(.dz-tap-off) #page-dashboard > :is([data-drag="dz-hero"],[data-drag="sh"],[data-drag="un"],[data-drag="gm-card"],[data-drag="gm"],[data-drag="fcd"],[data-drag="ctx"],[data-drag="dz-head"],[data-drag="sm-mf"],[data-drag="dz-mf"],[data-drag="dz-routine"],.dz-hero,.sh,.dz-head){cursor:pointer;transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+html:not(.dz-tap-off) #page-dashboard > .dz-press{transform:scale(.975)}
 /* ---- custom Dashboard tiles ---- */
 .dx-t.dx-own .dx-k::after{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:middle}
 .dc-emojis{display:flex;flex-wrap:wrap;gap:6px}
@@ -21529,14 +21529,13 @@ function dzKeyOf(c){
   const cls = Array.from(c.classList||[]).find(x=>DZ_GO[x]); return cls || '';
 }
 function dzTapOn(){ return !(state && state.dashTapOff); }
-function dzMark(){
-  const el = document.getElementById('page-dashboard'); if(!el) return;
-  Array.from(el.children).forEach(c=>c.classList.toggle('dz-tap', dzTapOn() && !!dzKeyOf(c)));
-}
+function dzMark(){ document.documentElement.classList.toggle('dz-tap-off', !dzTapOn()); }
 (function(){
   let downAt = 0, moved = false, sx = 0, sy = 0;
   const el = ()=>document.getElementById('page-dashboard');
-  document.addEventListener('pointerdown', e=>{ const p = el(); if(p && p.contains(e.target)){ downAt = Date.now(); moved = false; sx = e.clientX; sy = e.clientY; } }, true);
+  document.addEventListener('pointerdown', e=>{ const p = el(); if(p && p.contains(e.target)){ downAt = Date.now(); moved = false; sx = e.clientX; sy = e.clientY;
+    if(dzTapOn()){ let c = e.target; while(c && c.parentElement !== p) c = c.parentElement; const own = e.target.closest('[onclick],button,a,input,textarea,select,label,[data-hold]');
+      if(c && dzKeyOf(c) && !(own && own!==c && c.contains(own))){ c.classList.add('dz-press'); const off = ()=>{ c.classList.remove('dz-press'); document.removeEventListener('pointerup', off, true); document.removeEventListener('pointercancel', off, true); }; document.addEventListener('pointerup', off, true); document.addEventListener('pointercancel', off, true); setTimeout(off, 320); } } } }, true);
   document.addEventListener('pointermove', e=>{ if(downAt && Math.hypot(e.clientX-sx, e.clientY-sy) > 10) moved = true; }, true);
   document.addEventListener('click', e=>{
     const p = el(); if(!p || !p.contains(e.target) || !dzTapOn()) return;
@@ -21555,12 +21554,6 @@ function dzMark(){
 (function(){
   const _rd = renderDashboard;
   renderDashboard = function(){ const r = _rd.apply(this, arguments); try{ dzMark(); }catch(e){} return r; };
-})();
-(function(){
-  let q = 0;
-  const go = ()=>{ const el = document.getElementById('page-dashboard'); if(!el){ setTimeout(go, 500); return; }
-    new MutationObserver(()=>{ if(q) return; q = requestAnimationFrame(()=>{ q = 0; try{ dzMark(); }catch(e){} }); }).observe(el, {childList:true}); };
-  go();
 })();
 function dzTapToggle(){ state.dashTapOff = dzTapOn(); saveState(); render(); toast(dzTapOn() ? 'Tap a Dashboard card to open it' : 'Dashboard cards no longer open pages'); }
 
