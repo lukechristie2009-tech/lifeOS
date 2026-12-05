@@ -7742,7 +7742,7 @@ function routineRow(it, lifeFocusId, ecomFocusId, date){
   const mergedDone = merged.filter(m=>m.done).length;
   const mergedOpen = merged.length && it.mergedOpen!==false;
   const hasNotes = !!(it.note && String(it.note).trim()) || merged.length>0;
-  const notesLink = editable && hasNotes ? `<button class="note-link" onclick="event.stopPropagation();openItemNotesView('${focusId}','${date}','${it.id}')">📝 View notes${merged.length? ' · 🔀 '+merged.length : ''}</button>` : '';
+  const notesLink = (editable && hasNotes ? `<button class="note-link" onclick="event.stopPropagation();openItemNotesView('${focusId}','${date}','${it.id}')">📝 View notes${merged.length? ' · 🔀 '+merged.length : ''}</button>` : '') + (it.noteRef && typeof nrChip==='function' ? nrChip(it.noteRef) : '');
 
   return `
     <div class="row" ${rowAttrs}>
@@ -8093,7 +8093,7 @@ function todaysListRoutineRow(pseudo){
           <div class="checkbox ${it.done?'checked':''}">${it.done?'✓':''}</div>
           <div class="row-text">
             <div class="row-title ${it.done?'done':''}">${it.kind==='reminder'?'🔔 ':''}${escapeHtml(it.title)}</div>
-            ${it.note? `<button class="note-link" onclick="event.stopPropagation();openTodaysListNote('${pseudo.listDate}','${it.id}')">📝 View notes</button>` : ''}
+            ${it.note? `<button class="note-link" onclick="event.stopPropagation();openTodaysListNote('${pseudo.listDate}','${it.id}')">📝 View notes</button>` : ''}${it.noteRef && typeof nrChip==='function' ? nrChip(it.noteRef) : ''}
           </div>
           ${it.kind==='reminder' && it.priority? `<span class="pill ${priorityColor(it.priority)}">${it.priority}</span>` : ''}
         </div>`).join('')
@@ -8202,7 +8202,7 @@ function todaysListItemRow(it, dateStr, idx, total){
       <div class="checkbox ${it.done?'checked':''}" onclick="event.stopPropagation();toggleTlItemDone('${dateStr}','${it.id}')">${it.done?'✓':''}</div>
       <div class="row-text" onclick="openEditTodaysListItemSheet('${dateStr}','${it.id}')" data-hold="cpMenu('tl','${dateStr}','${it.id}')" style="cursor:pointer">
         <div class="row-title ${it.done?'done':''}">${isReminder?'🔔 ':''}${escapeHtml(it.title)}</div>
-        ${it.note? `<button class="note-link" onclick="event.stopPropagation();openTodaysListNote('${dateStr}','${it.id}')">📝 View notes</button>`:''}
+        ${it.note? `<button class="note-link" onclick="event.stopPropagation();openTodaysListNote('${dateStr}','${it.id}')">📝 View notes</button>`:''}${it.noteRef && typeof nrChip==='function' ? nrChip(it.noteRef) : ''}
         ${isReminder && it.priority? `<span class="pill ${priorityColor(it.priority)}">${it.priority}</span>` : ''}
       </div>
       <div style="display:flex;flex-direction:column;gap:2px">
@@ -12765,7 +12765,7 @@ function renderGeneralReminders(){
   const open = all.filter(r=>!r.done), done = all.filter(r=>r.done);
   const row = r=>`<div class="row" data-swipe data-swipe-right="toggleReminder('${r.id}')" onclick="openReminderDetail('${r.id}')" data-hold="cpMenu('rem','${r.id}')">
       <div class="checkbox ${r.done?'checked':''}" onclick="event.stopPropagation();toggleReminder('${r.id}')">${r.done?'✓':''}</div>
-      <div class="row-text"><div class="row-title ${r.done?'done':''}">${escapeHtml(r.title)}</div>${r.notes?`<div class="row-sub clamp">${escapeHtml(r.notes)}</div>`:''}</div></div>`;
+      <div class="row-text"><div class="row-title ${r.done?'done':''}">${escapeHtml(r.title)}</div>${r.notes?`<div class="row-sub clamp">${escapeHtml(r.notes)}</div>`:''}${r.noteRef && typeof nrChip==='function' ? nrChip(r.noteRef) : ''}</div></div>`;
   return remKindToggle() + `<div class="hint" style="margin:8px 20px 0">General reminders have no date and never ping you. They're things to keep in mind, like "work on Solaries".</div>`
     + (open.length ? `<div class="section-label">General · ${open.length}</div><div class="card">${open.map(row).join('')}</div>` : `<div class="card" style="margin-top:8px"><div class="empty"><div class="icon">📝</div><div class="msg">Nothing here yet. Tap + to add one</div></div></div>`)
     + (done.length ? `<details class="done-group"><summary class="section-label">Completed · ${done.length} ›</summary><div class="card">${done.slice(0,60).map(row).join('')}</div></details>` : '');
@@ -21461,5 +21461,380 @@ function dtMove(k, d){ const L = dtTiles(), i = L.indexOf(k), j = i+d; if(i<0 ||
   };
 })();
 </script>
+<style id="lifeos-dec5-css">
+/* ---- 5 Dec 2026: tappable Dashboard cards ---- */
+#page-dashboard > .dz-tap{cursor:pointer;transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+#page-dashboard > .dz-tap.dz-press{transform:scale(.975)}
+/* ---- custom Dashboard tiles ---- */
+.dx-t.dx-own .dx-k::after{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:middle}
+.dc-emojis{display:flex;flex-wrap:wrap;gap:6px}
+.dc-emojis button{width:40px;height:40px;border-radius:12px;border:1px solid var(--sep);background:var(--card);font-size:20px}
+.dc-emojis button.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+/* ---- notes links ---- */
+.nr-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;margin-top:4px;padding:3px 10px;border-radius:999px;border:0;background:color-mix(in srgb,var(--blue,#0a84ff) 14%,transparent);color:var(--blue,#0a84ff);font-size:var(--fs-s,13px);font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nr-big{display:flex;width:100%;justify-content:center;padding:12px;border-radius:14px;margin:0 0 12px;font-size:15px}
+/* ---- Chat to Claude ---- */
+.ctc{position:relative;display:flex;align-items:center;gap:14px;width:calc(100% - 32px);margin:0 16px 8px;box-sizing:border-box;padding:18px 18px;border:0;border-radius:24px;overflow:hidden;text-align:left;cursor:pointer;color:#fff;
+  background:linear-gradient(135deg,#d97757 0%,#c15f3c 45%,#8a3d26 100%);box-shadow:0 10px 30px -10px rgba(217,119,87,.65),inset 0 1px 0 rgba(255,255,255,.25);
+  -webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.ctc:active{transform:scale(.97)}
+.ctc::before{content:"";position:absolute;inset:-60%;background:conic-gradient(from 0deg,transparent 0 70%,rgba(255,255,255,.28) 80%,transparent 90%);animation:ctcSpin 6s linear infinite;pointer-events:none}
+.ctc::after{content:"";position:absolute;inset:1.5px;border-radius:22.5px;background:linear-gradient(135deg,#d97757 0%,#c15f3c 45%,#8a3d26 100%);pointer-events:none}
+.ctc > *{position:relative;z-index:1}
+.ctc-ic{flex:none;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:rgba(255,255,255,.16);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.ctc-ic svg{width:32px;height:32px;animation:ctcBreath 3.2s ease-in-out infinite;transform-origin:50% 50%}
+.ctc-b{flex:1;min-width:0;display:flex;flex-direction:column}
+.ctc-k{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;opacity:.75}
+.ctc-n{font-size:22px;font-weight:800;letter-spacing:-.01em;line-height:1.15}
+.ctc-s{font-size:13px;opacity:.82;margin-top:2px}
+.ctc-go{flex:none;font-size:26px;opacity:.85;animation:ctcNudge 2.4s ease-in-out infinite}
+.ctc-chips{display:flex;gap:8px;overflow-x:auto;margin:0 0 10px;padding:2px 16px 6px;scrollbar-width:none}
+.ctc-chips::-webkit-scrollbar{display:none}
+.ctc-chip{flex:none;border:1px solid color-mix(in srgb,#d97757 40%,var(--sep));background:color-mix(in srgb,#d97757 10%,var(--card));color:var(--text);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}
+@keyframes ctcSpin{to{transform:rotate(360deg)}}
+@keyframes ctcBreath{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.08) rotate(12deg)}}
+@keyframes ctcNudge{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+html.fx-off .ctc::before,html.fx-off .ctc-ic svg,html.fx-off .ctc-go{animation:none}
+</style>
+<script id="lifeos-dec5">
+/* ============ 5 Dec 2026 ============
+   1. Tap any Dashboard card to open the page it's about.
+   2. Settings › Loading screen: "Tap to skip" on/off (state.splash.skip).
+   3. Make-your-own Dashboard tiles (state.dashCustom), editable any time.
+   4. Chat to Claude button at the top of Activities.
+   5. Link a note to a routine task, reminder or Today's List item (noteRef). */
+
+/* ---------- 1. Tappable Dashboard cards ---------- */
+function dzScrollTo(sel, fallback){
+  const t = document.querySelector('#page-dashboard > '+sel);
+  if(t && t.offsetHeight > 2 && !t.classList.contains('dash-off')){ t.scrollIntoView({behavior:'smooth', block:'start'}); t.classList.add('dz-press'); setTimeout(()=>t.classList.remove('dz-press'), 260); return; }
+  if(fallback) fallback();
+}
+const DZ_GO = {
+  'dz-hero': ()=>dzScrollTo('.dz-routine', ()=>openActivity('life')),
+  'sh':      ()=>dzScrollTo('.dz-routine', ()=>openActivity('life')),
+  'un':      ()=>dzScrollTo('.dz-routine', ()=>openActivity('life')),
+  'gm-card': ()=>{ navTo('awards'); try{ renderAwards(); }catch(e){} },
+  'gm':      ()=>{ navTo('awards'); try{ renderAwards(); }catch(e){} },
+  'fcd':     ()=>openActivity('life'),
+  'ctx':     ()=>openActivity('sched'),
+  'dz-head': ()=>openActivity('history'),
+  'sm-mf':   ()=>openActivity('today'),
+  'dz-mf':   ()=>openActivity('today'),
+  'dz-routine': ()=>openActivity('life')
+};
+function dzKeyOf(c){
+  if(!c) return '';
+  const d = c.dataset && c.dataset.drag; if(d && DZ_GO[d]) return d;
+  const cls = Array.from(c.classList||[]).find(x=>DZ_GO[x]); return cls || '';
+}
+function dzTapOn(){ return !(state && state.dashTapOff); }
+function dzMark(){
+  const el = document.getElementById('page-dashboard'); if(!el) return;
+  Array.from(el.children).forEach(c=>c.classList.toggle('dz-tap', dzTapOn() && !!dzKeyOf(c)));
+}
+(function(){
+  let downAt = 0, moved = false, sx = 0, sy = 0;
+  const el = ()=>document.getElementById('page-dashboard');
+  document.addEventListener('pointerdown', e=>{ const p = el(); if(p && p.contains(e.target)){ downAt = Date.now(); moved = false; sx = e.clientX; sy = e.clientY; } }, true);
+  document.addEventListener('pointermove', e=>{ if(downAt && Math.hypot(e.clientX-sx, e.clientY-sy) > 10) moved = true; }, true);
+  document.addEventListener('click', e=>{
+    const p = el(); if(!p || !p.contains(e.target) || !dzTapOn()) return;
+    const wasHold = moved || (downAt && Date.now()-downAt > 450); downAt = 0; moved = false;
+    if(wasHold) return; // that was a hold or a drag
+    let card = e.target; while(card && card.parentElement !== p) card = card.parentElement;
+    if(!card) return;
+    const k = dzKeyOf(card); if(!k) return;
+    // something inside the card already does its own thing
+    const own = e.target.closest('[onclick],button,a,input,textarea,select,label,summary,[data-hold]');
+    if(own && own !== card && card.contains(own)) return;
+    if(card.getAttribute('onclick')) return;
+    try{ DZ_GO[k](); }catch(err){ console.error('dash tap', err); }
+  });
+})();
+(function(){
+  const _rd = renderDashboard;
+  renderDashboard = function(){ const r = _rd.apply(this, arguments); try{ dzMark(); }catch(e){} return r; };
+})();
+(function(){
+  let q = 0;
+  const go = ()=>{ const el = document.getElementById('page-dashboard'); if(!el){ setTimeout(go, 500); return; }
+    new MutationObserver(()=>{ if(q) return; q = requestAnimationFrame(()=>{ q = 0; try{ dzMark(); }catch(e){} }); }).observe(el, {childList:true}); };
+  go();
+})();
+function dzTapToggle(){ state.dashTapOff = dzTapOn(); saveState(); render(); toast(dzTapOn() ? 'Tap a Dashboard card to open it' : 'Dashboard cards no longer open pages'); }
+
+/* ---------- 2. Loading screen: Tap to skip on/off ---------- */
+function splashSkipOn(){ return !(state && state.splash && state.splash.skip === false); }
+function splashSkipToggle(){ state.splash = Object.assign({}, state.splash||{}, {skip: !splashSkipOn()}); saveState(); render(); toast(splashSkipOn() ? '"Tap to skip" is on' : '"Tap to skip" is off. The loading screen plays in full'); }
+(function(){
+  const _f = splashSettingsHtml;
+  splashSettingsHtml = function(){
+    const h = _f.apply(this, arguments), on = splashSkipOn();
+    if(splashCfg().style === 'off') return h;
+    const row = `<div class="row" style="cursor:pointer" onclick="splashSkipToggle()"><div class="row-text"><div class="row-title">Tap to skip</div><div class="row-sub">${on ? 'On. Tapping the loading screen jumps straight to the Dashboard' : 'Off. No "Tap to skip", the loading screen always plays in full'}</div></div><button class="toggle ${on?'on':''}" type="button" aria-pressed="${on}" aria-label="Tap to skip"><div class="knob"></div></button></div>`;
+    const i = h.lastIndexOf('</div>');
+    return h.slice(0, i) + row + h.slice(i);
+  };
+  /* the loading screen itself runs before the app is up, so read the setting straight from saved state */
+  const _run = LifeSplash.run;
+  LifeSplash.run = function(opts){
+    let skip = true;
+    try{ const c = (typeof state!=='undefined' && state && state.splash) || (opts && opts.cfg) || JSON.parse(localStorage.getItem('lifeos-state-v2-skills-fixed')||'{}').splash || {}; skip = c.skip !== false; }catch(e){}
+    const r = _run.apply(this, arguments);
+    if(!skip){ const el = document.getElementById('bootSplash'); if(el){ const s = el.querySelector('.bs-skip'); if(s) s.remove(); el.onclick = null; } }
+    return r;
+  };
+  /* if the splash already started before this script loaded, apply it now */
+  try{
+    const c = JSON.parse(localStorage.getItem('lifeos-state-v2-skills-fixed')||'{}').splash || {};
+    if(c.skip === false){ const el = document.getElementById('bootSplash'); if(el){ const s = el.querySelector('.bs-skip'); if(s) s.remove(); el.onclick = null; } }
+  }catch(e){}
+})();
+
+/* ---------- 3. Make-your-own Dashboard tiles ---------- */
+const DC_EMOJI = ['⭐','🎯','🔥','💪','🧠','📌','💡','🎁','🏝️','💸','📚','🏋️','🧘','❤️','🚀','✅'];
+const DC_GO = [
+  ['', 'Nothing (tap opens this tile to edit)'],
+  ['today', "Today's List"], ['remind', 'Reminders'], ['notes', 'Notes'], ['life', 'Life Focus'], ['ecom', 'Ecommerce Focus'],
+  ['sched', 'Schedule'], ['goals', 'Goals'], ['timeline', 'Timeline'], ['workout', 'Workout'], ['review', 'Daily Review'],
+  ['save', 'Savings jar'], ['inbox', 'Note Box'], ['claude', 'Chat to Claude']
+];
+function dcList(){ return Array.isArray(state.dashCustom) ? state.dashCustom : (state.dashCustom = []); }
+function dcSync(){
+  Object.keys(DX_TILES).forEach(k=>{ if(k.indexOf('own_')===0) delete DX_TILES[k]; });
+  (Array.isArray(state && state.dashCustom) ? state.dashCustom : []).forEach(t=>{
+    DX_TILES['own_'+t.id] = {name: t.name || 'My tile', ic: t.ic || '⭐', own: true, go: `dcTap('${t.id}')`,
+      v: ()=>({big: escapeHtml(t.big || '–'), sub: escapeHtml(t.sub || '')})};
+  });
+}
+(function(){
+  const _t = dtTiles; dtTiles = function(){ try{ dcSync(); }catch(e){} return _t.apply(this, arguments); };
+  const _g = dxGridHtml;
+  dxGridHtml = function(){ const h = _g.apply(this, arguments); return h.replace(/<button type="button" class="dx-t" onclick="dcTap\(/g, '<button type="button" class="dx-t dx-own" onclick="dcTap('); };
+})();
+let dcHoldT = null, dcHx = 0, dcHy = 0;
+document.addEventListener('pointerdown', e=>{
+  const b = e.target.closest && e.target.closest('.dx-own'); if(!b) return;
+  const m = /dcTap\('([^']+)'\)/.exec(b.getAttribute('onclick')||''); if(!m) return;
+  dcHx = e.clientX; dcHy = e.clientY;
+  clearTimeout(dcHoldT); dcHoldT = setTimeout(()=>{ dcHoldT = 'fired'; dcEdit(m[1]); }, 550);
+}, true);
+['pointerup','pointercancel','pointermove'].forEach(ev=>document.addEventListener(ev, e=>{
+  if(!dcHoldT || dcHoldT==='fired') return;
+  if(ev==='pointermove' && Math.hypot(e.clientX-dcHx, e.clientY-dcHy) < 10) return;
+  clearTimeout(dcHoldT); dcHoldT = null;
+}, true));
+function dcTap(id){
+  if(dcHoldT === 'fired'){ dcHoldT = null; return; } // that was a hold, the editor is already open
+  const t = dcList().find(x=>x.id===id); if(!t) return;
+  if(!t.go) return dcEdit(id);
+  if(t.go === 'workout'){ navTo('workout'); return; }
+  if(t.go === 'claude'){ ctcOpen(); return; }
+  if(t.go.indexOf('note:')===0){ nrOpen(t.go.slice(5)); return; }
+  openActivity(t.go);
+}
+let dcDraft = null;
+function dcEdit(id){
+  const t = id ? dcList().find(x=>x.id===id) : null;
+  dcDraft = t ? Object.assign({}, t) : {id: null, ic: '⭐', name: '', big: '', sub: '', go: ''};
+  dcRender();
+}
+function dcRender(){
+  const d = dcDraft; if(!d) return;
+  const notes = (state.notes||[]).slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  openSheet(`
+    <div class="sheet-header"><button class="sheet-btn" onclick="dcDraft=null;closeSheet()">Cancel</button><h2>${d.id ? 'Edit tile' : 'Make your own tile'}</h2><button class="sheet-btn bold" onclick="dcSave()">Save</button></div>
+    <div class="sheet-body">
+      <div class="field"><label>Icon</label><div class="dc-emojis">${DC_EMOJI.map(e=>`<button type="button" class="${d.ic===e?'on':''}" onclick="dcGrab();dcDraft.ic='${e}';dcRender()">${e}</button>`).join('')}</div></div>
+      <div class="field"><label>Name</label><input type="text" id="dcName" value="${escapeHtml(d.name)}" placeholder="e.g. Christmas, Goal for the week"></div>
+      <div class="field"><label>Big text</label><input type="text" id="dcBig" value="${escapeHtml(d.big)}" placeholder="e.g. 19 days, $250, Get up early"></div>
+      <div class="field"><label>Small text</label><input type="text" id="dcSub" value="${escapeHtml(d.sub)}" placeholder="e.g. until Totaranui"></div>
+      <div class="field"><label>Tapping it opens</label><select id="dcGo">
+        ${DC_GO.map(([v,n])=>`<option value="${v}" ${d.go===v?'selected':''}>${n}</option>`).join('')}
+        ${notes.length ? `<optgroup label="A note">${notes.map(n=>`<option value="note:${escapeHtml(n.id)}" ${d.go==='note:'+n.id?'selected':''}>📝 ${escapeHtml(n.title||'Untitled')}</option>`).join('')}</optgroup>` : ''}
+      </select></div>
+      <div class="hint">It sits with your other data tiles. Hold it on the Dashboard to edit it again.</div>
+      ${d.id ? `<button class="btn-danger" style="margin-top:14px" onclick="dcDelete('${d.id}')">Delete tile</button>` : ''}
+    </div>`);
+  sheetSwipeSave = ()=>dcSave();
+}
+function dcGrab(){
+  const d = dcDraft; if(!d) return;
+  const v = id=>{ const e = document.getElementById(id); return e ? e.value : null; };
+  if(v('dcName')!=null) d.name = v('dcName');
+  if(v('dcBig')!=null) d.big = v('dcBig');
+  if(v('dcSub')!=null) d.sub = v('dcSub');
+  if(v('dcGo')!=null) d.go = v('dcGo');
+}
+function dcSave(){
+  dcGrab(); const d = dcDraft; if(!d) return;
+  d.name = String(d.name||'').trim(); d.big = String(d.big||'').trim(); d.sub = String(d.sub||'').trim();
+  if(!d.name && !d.big){ toast('Give it a name'); return; }
+  const L = dcList(), isNew = !d.id;
+  if(isNew) d.id = uid();
+  const i = L.findIndex(x=>x.id===d.id); if(i>-1) L[i] = d; else L.push(d);
+  dcSync();
+  if(isNew){ const T = dtTiles(); if(T.indexOf('own_'+d.id)<0) T.push('own_'+d.id); state.dashTiles = T; }
+  dcDraft = null; sheetSwipeSave = null; saveState(); closeSheet(); render(); toast(isNew ? 'Tile added to your Dashboard' : 'Tile saved');
+}
+function dcDelete(id){
+  state.dashCustom = dcList().filter(x=>x.id!==id);
+  state.dashTiles = (Array.isArray(state.dashTiles)?state.dashTiles:[]).filter(k=>k!=='own_'+id);
+  dcSync(); dcDraft = null; sheetSwipeSave = null; saveState(); closeSheet(); render(); toast('Tile deleted');
+}
+(function(){
+  const _o = openDashTiles;
+  openDashTiles = function(){
+    const r = _o.apply(this, arguments);
+    try{
+      const body = document.querySelector('.dte-sheet .sheet-body'); if(!body) return r;
+      // edit buttons on your own tiles in "Your data tiles"
+      body.querySelectorAll('.card .row').forEach(row=>{
+        const x = row.querySelector('button[onclick^="dtRemove(\'own_"]'); if(!x) return;
+        const id = /own_([^']+)'/.exec(x.getAttribute('onclick'))[1];
+        x.insertAdjacentHTML('beforebegin', `<button type="button" class="sheet-btn" onclick="dcEdit('${id}')" aria-label="Edit">✎</button>`);
+      });
+      // own tiles you took off can come back from the add list, so hide their generic rows
+      body.querySelectorAll('.row[onclick^="dtAdd(\'own_"]').forEach(row=>{ row.querySelector('.row-sub').textContent = 'Your own tile'; });
+      const lbl = Array.from(body.querySelectorAll('.section-label')).find(x=>x.textContent==='Add to Dashboard');
+      if(lbl) lbl.insertAdjacentHTML('beforebegin', `<div class="card"><div class="row" style="cursor:pointer" onclick="dcEdit()"><div class="row-text"><div class="row-title">✨ Make your own tile</div><div class="row-sub">Your own name, text and icon, and pick what it opens</div></div><span class="dte-add">+</span></div>
+        <div class="row" style="cursor:pointer" onclick="dzTapToggle();openDashTiles()"><div class="row-text"><div class="row-title">Tap cards to open them</div><div class="row-sub">${dzTapOn() ? 'On. Tapping a Dashboard card takes you to its page' : 'Off'}</div></div><button class="toggle ${dzTapOn()?'on':''}" type="button" aria-label="Tap cards to open them"><div class="knob"></div></button></div></div>`);
+    }catch(e){ console.error('own tiles', e); }
+    return r;
+  };
+})();
+
+/* ---------- 4. Chat to Claude ---------- */
+const CTC_URL = 'https://claude.ai/new';
+const CTC_QUICK = [
+  ['🗓️ Plan my day', "Help me plan the rest of my day in LifeOS."],
+  ['✅ Tick off today', "Tick off today's routine in LifeOS and write my daily review."],
+  ['🛠️ LifeOS change', 'I want to make a change to LifeOS: '],
+  ['💡 Business idea', 'I have a business idea I want to think through: ']
+];
+function ctcOpen(q){
+  const url = q ? CTC_URL + '?q=' + encodeURIComponent(q) : CTC_URL;
+  /* a real link tap is what makes iPhone hand it to the Claude app instead of Safari */
+  const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function ctcHtml(){
+  return `<div class="section-label">Claude</div>
+    <button type="button" class="ctc" onclick="ctcOpen()">
+      <span class="ctc-ic"><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 1.5l1.6 7.2 6.4-3.8-3.8 6.4 7.3 1.7-7.3 1.6 3.8 6.4-6.4-3.8L12 24.5l-1.6-7.3-6.4 3.8 3.8-6.4L.5 13l7.3-1.7-3.8-6.4 6.4 3.8z" transform="scale(.92) translate(1 -.4)"/></svg></span>
+      <span class="ctc-b"><span class="ctc-k">Thinking partner</span><span class="ctc-n">Chat to Claude</span><span class="ctc-s">Start a new chat in the Claude app</span></span>
+      <span class="ctc-go">›</span>
+    </button>
+    <div class="ctc-chips">${CTC_QUICK.map((q,i)=>`<button type="button" class="ctc-chip" onclick="ctcOpen(CTC_QUICK[${i}][1])">${q[0]}</button>`).join('')}</div>`;
+}
+(function(){
+  const _r = renderActivities;
+  renderActivities = function(){
+    const r = _r.apply(this, arguments);
+    try{
+      const el = document.getElementById('page-activities'); if(!el || el.querySelector('.ctc')) return r;
+      const at = el.querySelector('.ac-grid') || el.querySelector('.act-grid');
+      const lbl = at && at.previousElementSibling && at.previousElementSibling.classList.contains('section-label') ? at.previousElementSibling : at;
+      if(lbl) lbl.insertAdjacentHTML('beforebegin', ctcHtml()); else el.insertAdjacentHTML('beforeend', ctcHtml());
+    }catch(e){ console.error('chat to claude', e); }
+    return r;
+  };
+})();
+
+/* ---------- 5. Refer to a note ---------- */
+function nrNote(id){ return id ? (state.notes||[]).find(n=>n.id===id) : null; }
+function nrOpen(id){
+  if(!nrNote(id)){ toast('That note was deleted'); return; }
+  try{ closeSheet(); }catch(e){}
+  gsGoNote(id);
+}
+function nrChip(id, big){
+  const n = nrNote(id); if(!n) return '';
+  return `<button type="button" class="nr-chip${big?' nr-big':''}" onclick="event.stopPropagation();nrOpen('${escapeHtml(n.id)}')">📝 ${big?'Open note: ':''}${escapeHtml(n.title||'Note')}</button>`;
+}
+function nrFieldHtml(selId, cur){
+  const notes = (state.notes||[]).slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  return `<div class="field nr-field"><label>📝 Refer to a note</label><select id="${selId}"><option value="">None</option>${notes.map(n=>`<option value="${escapeHtml(n.id)}" ${n.id===cur?'selected':''}>${escapeHtml(n.title||'Untitled')}</option>`).join('')}</select><div class="hint" style="margin-top:4px">Shows a 📝 button that opens the note.</div></div>`;
+}
+function nrRead(selId){ const s = document.getElementById(selId); return s ? (s.value || '') : null; }
+function nrSet(obj, v){ if(!obj || v==null) return; if(v) obj.noteRef = v; else delete obj.noteRef; }
+function nrInsertAfter(anchorId, html){
+  const a = document.getElementById(anchorId); if(!a) return false;
+  const f = a.closest('.field') || a; f.insertAdjacentHTML('afterend', html); return true;
+}
+function nrPrepend(html){ const b = document.querySelector('#sheet .sheet-body') || document.querySelector('.sheet .sheet-body') || document.querySelector('.sheet-body'); if(b && html) b.insertAdjacentHTML('afterbegin', html); }
+(function(){
+  /* reminders */
+  const _od = openReminderDetail;
+  openReminderDetail = function(id){
+    const r0 = _od.apply(this, arguments);
+    try{ const r = (state.reminders||[]).find(x=>x.id===id); if(r){ nrInsertAfter('rNotes2', nrFieldHtml('rNoteRef', r.noteRef||'')); nrPrepend(nrChip(r.noteRef, true)); } }catch(e){ console.error(e); }
+    return r0;
+  };
+  ['saveReminderEdit','saveGeneralEdit'].forEach(fn=>{
+    const _s = window[fn];
+    window[fn] = function(id){ const v = nrRead('rNoteRef'); const out = _s.apply(this, arguments); const r = (state.reminders||[]).find(x=>x.id===id); if(r && v!=null){ nrSet(r, v); saveState(); try{ renderGoals(); render(); }catch(e){} } return out; };
+  });
+  /* Today's List items */
+  const _tl = renderTlItemEditorSheet;
+  renderTlItemEditorSheet = function(){
+    const r0 = _tl.apply(this, arguments);
+    try{ const e = tlItemEditor; if(e){ if(!nrInsertAfter('tlItemNote', nrFieldHtml('tlNoteRef', e.noteRef||''))) nrInsertAfter('tlItemTitle', nrFieldHtml('tlNoteRef', e.noteRef||'')); } }catch(err){ console.error(err); }
+    return r0;
+  };
+  const _st = saveTlItem;
+  saveTlItem = function(){
+    const v = nrRead('tlNoteRef'), e = tlItemEditor;
+    const before = e && state.todaysLists && state.todaysLists[e.listDate] ? state.todaysLists[e.listDate].items.length : 0;
+    const out = _st.apply(this, arguments);
+    try{
+      if(e && v!=null && tlItemEditor===null){
+        const L = (state.todaysLists||{})[e.listDate]; if(L){
+          const it = e.itemId ? L.items.find(x=>x.id===e.itemId) : (L.items.length > before ? L.items[L.items.length-1] : null);
+          if(it){ nrSet(it, v); saveState(); render(); }
+        }
+      }
+    }catch(err){ console.error(err); }
+    return out;
+  };
+  const _tn = openTodaysListNote;
+  openTodaysListNote = function(dateStr, itemId){
+    const r0 = _tn.apply(this, arguments);
+    try{ const it = (((state.todaysLists||{})[dateStr]||{}).items||[]).find(x=>x.id===itemId); if(it) nrPrepend(nrChip(it.noteRef, true)); }catch(e){}
+    return r0;
+  };
+  /* routine tasks */
+  const _ne = openItemNoteEditor;
+  openItemNoteEditor = function(focusId, date, itemId){
+    const r0 = _ne.apply(this, arguments);
+    try{ const it = findFocusItem(focusId, date, itemId); if(it) nrInsertAfter('itemNoteInput', nrFieldHtml('itemNoteRef', it.noteRef||'')); }catch(e){}
+    return r0;
+  };
+  const _sn = saveItemNote;
+  saveItemNote = function(focusId, date, itemId){
+    const v = nrRead('itemNoteRef'); const out = _sn.apply(this, arguments);
+    const it = findFocusItem(focusId, date, itemId); if(it && v!=null){ nrSet(it, v); saveState(); render(); }
+    return out;
+  };
+  const _ra = openRoutineActions;
+  openRoutineActions = function(focusId, date, itemId){
+    const r0 = _ra.apply(this, arguments);
+    try{
+      const it = findFocusItem(focusId, date, itemId); if(!it) return r0;
+      if(it.noteRef) nrPrepend(nrChip(it.noteRef, true));
+      else { const b = document.querySelector('.sheet-body .btn-pair'); if(b) b.insertAdjacentHTML('afterend', `<button class="btn-secondary" style="width:100%;margin:-2px 0 10px" onclick="openItemNoteEditor('${focusId}','${date}','${itemId}')">📝 Refer to a note</button>`); }
+    }catch(e){}
+    return r0;
+  };
+  const _nv = openItemNotesView;
+  openItemNotesView = function(focusId, date, itemId){
+    const r0 = _nv.apply(this, arguments);
+    try{ const it = findFocusItem(focusId, date, itemId); if(it) nrPrepend(nrChip(it.noteRef, true)); }catch(e){}
+    return r0;
+  };
+})();
+</script>
+
 
 </body></html>
