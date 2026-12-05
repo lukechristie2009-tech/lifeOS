@@ -17200,8 +17200,8 @@ function wkSuggest(ex, skipId){
   const reps = atTop.map(x=>Number(x.r)||0);
   const allTop = reps.length && reps.every(r=>r>=ex.hi) && atTop.length >= Math.min(wkNSets(ex), sets.length);
   if(allTop) return {kg: top ? wkRound(top+inc) : null, r: null, tone:'up', msg: top ? 'Go up to '+wkFmtKg(top+inc)+' kg if you can · you hit '+ex.hi+' on every set' : 'Add weight or a harder version · you hit '+ex.hi+' on every set', last};
-  const aim = reps.map(r=>Math.min(ex.hi, r+1));
-  return {kg: top||null, r: aim[0], reps: aim, tone:'same', msg: (top ? wkFmtKg(top)+' kg · ' : '')+'one more rep: aim for '+aim.join(', ')+' (last '+reps.join(', ')+')', last};
+  const aim = reps.map(r=>Math.min(ex.hi, r+(Number(ex.step)||1)));
+  return {kg: top||null, r: aim[0], reps: aim, tone:'same', msg: (top ? wkFmtKg(top)+' kg · ' : '')+(Number(ex.step)>1 ? ex.step+' more reps' : 'one more rep')+': aim for '+aim.join(', ')+' (last '+reps.join(', ')+')', last};
 }
 function wkSetTxt(x, kind){
   if(!x) return '';
@@ -17579,7 +17579,7 @@ function wkStart(planId){
 function wkSessEx(e){
   if(e.kind==='amrap') return {exId:e.id, name:e.name, kind:'amrap', lo:e.lo, hi:e.lo, rest:0, inc:null, note:e.note||'', moves: wkMoves(e).map(m=>Object.assign({}, m)), tm:{acc:0, run:0}, sets:[{rounds:0, extra:'', kg:'', r:'', done:false}]};
   const n = e.kind==='cardio' ? 1 : Math.max(1, Number(e.sets)||1);
-  return {exId:e.id, name:e.name, kind:e.kind||'reps', lo:e.lo, hi:e.hi, rest:e.rest, inc:e.inc, note:e.note||'', sets: Array.from({length:n}, ()=>({kg:'', r:'', done:false}))};
+  return {exId:e.id, name:e.name, kind:e.kind||'reps', lo:e.lo, hi:e.hi, rest:e.rest, inc:e.inc, step:e.step, note:e.note||'', sets: Array.from({length:n}, ()=>({kg:'', r:'', done:false}))};
 }
 
 /* ---- live session ---- */
@@ -21827,6 +21827,103 @@ function nrPrepend(html){ const b = document.querySelector('#sheet .sheet-body')
     return r0;
   };
 })();
+</script>
+<script id="lifeos-dec5b">
+/* ============ 5 Dec 2026 (b): per-exercise progression from the ⋯ menu ============
+   W.exRules[key] = {inc, lo, hi, step}. Saved by exercise name, so it follows the exercise
+   into every workout, today's session and any new workout you make with it. */
+function wkRules(){ const W = wkS(); if(!W.exRules || typeof W.exRules!=='object') W.exRules = {}; return W.exRules; }
+function wkRuled(ex){
+  if(!ex || !ex.name) return ex;
+  const r = (wkS().exRules||{})[wkKey(ex.name)]; if(!r) return ex;
+  const o = Object.assign({}, ex);
+  if(r.inc!=null) o.inc = r.inc;
+  if(r.lo!=null) o.lo = r.lo;
+  if(r.hi!=null) o.hi = r.hi;
+  if(r.step!=null) o.step = r.step;
+  return o;
+}
+(function(){
+  const _s = wkSuggest; wkSuggest = function(ex, skipId){ return _s.call(this, wkRuled(ex), skipId); };
+  const _t = wkTarget;  wkTarget  = function(ex){ return _t.call(this, wkRuled(ex)); };
+  const _k = wkSessEx;  wkSessEx  = function(ex){ return _k.call(this, wkRuled(ex)); };
+  /* ⋯ menu on any exercise in a workout */
+  const _m = wkExMenu;
+  wkExMenu = function(ei){
+    const r0 = _m.apply(this, arguments);
+    try{
+      const A = wkActive(), e = A && A.ex[ei]; if(!e || e.kind==='amrap' || e.kind==='cardio') return r0;
+      const card = document.querySelector('.sheet-body .card'); if(!card) return r0;
+      card.insertAdjacentHTML('afterbegin', `<div class="row" onclick="wkRuleSheet('${escapeHtml(wkKey(e.name))}',${ei})"><div class="row-text"><div class="row-title">📈 How it goes up</div><div class="row-sub">${escapeHtml(wkRuleTxt(e))}</div></div><div class="chevron">›</div></div>`);
+    }catch(err){ console.error(err); }
+    return r0;
+  };
+  /* history sheet (tap an exercise name) gets the same button, for exercises outside a workout */
+  const _i = wkExInfo;
+  wkExInfo = function(key){
+    const r0 = _i.apply(this, arguments);
+    try{ const ex = wkRuleBase(key); if(ex && ex.kind!=='amrap' && ex.kind!=='cardio'){ const b = document.querySelector('.sheet-body'); if(b) b.insertAdjacentHTML('afterbegin', `<button type="button" class="btn-secondary" style="width:100%;margin-bottom:12px" onclick="wkRuleSheet('${escapeHtml(key)}')">📈 How it goes up · ${escapeHtml(wkRuleTxt(ex))}</button>`); } }catch(err){}
+    return r0;
+  };
+})();
+function wkRuleBase(key, ei){
+  const A = wkActive();
+  if(ei!=null && A && A.ex[ei]) return wkRuled(A.ex[ei]);
+  let ex = null;
+  wkS().plans.forEach(p=>p.ex.forEach(e=>{ if(!ex && wkKey(e.name)===key) ex = e; }));
+  if(!ex && A) ex = A.ex.find(e=>wkKey(e.name)===key) || null;
+  if(!ex) ex = wkKnownExercises().find(e=>wkKey(e.name)===key) || null;
+  return ex ? wkRuled(ex) : null;
+}
+function wkRuleTxt(ex){
+  ex = wkRuled(ex);
+  const inc = Number(ex.inc) || Number(wkS().cfg.inc) || 2.5, step = Number(ex.step) || 1;
+  if(ex.kind==='time') return '+'+wkFmtKg(inc)+' kg once you hold '+ex.hi+' sec';
+  return '+'+step+' rep'+(step>1?'s':'')+' a week · at '+ex.hi+' reps, +'+wkFmtKg(inc)+' kg';
+}
+let wkRuleCtx = null;
+function wkRuleSheet(key, ei){
+  const ex = wkRuleBase(key, ei); if(!ex){ toast('Exercise not found'); return; }
+  wkRuleCtx = {key, ei};
+  const W = wkS(), def = Number(W.cfg.inc) || 2.5, own = (W.exRules||{})[key] || {};
+  const inc = own.inc!=null ? Number(own.inc) : (Number(ex.inc) || null), step = Number(ex.step) || 1, isT = ex.kind==='time';
+  const incs = [0.5,1,1.25,2,2.5,5,10]; if(inc && incs.indexOf(inc)<0) incs.push(inc), incs.sort((a,b)=>a-b);
+  openSheet(`<div class="sheet-header"><button class="sheet-btn" onclick="closeSheet()">Cancel</button><h2>How it goes up</h2><button class="sheet-btn bold" onclick="wkRuleSave()">Save</button></div>
+    <div class="sheet-body">
+      <div class="wk-sub" style="margin:0 4px 12px">${escapeHtml(ex.name)}. Saved to this exercise everywhere: today's workout, your split and any new workout you put it in.</div>
+      <div class="card" style="padding:12px 14px">
+        <div class="field"><label>Weight jump when you go up</label><div><select id="wrInc">${'<option value="">Default ('+wkFmtKg(def)+' kg)</option>'+incs.map(v=>`<option value="${v}" ${inc===v?'selected':''}>${wkFmtKg(v)} kg</option>`).join('')}</select></div><input type="number" inputmode="decimal" step="0.25" id="wrIncOwn" placeholder="Or type your own, e.g. 3 kg" style="margin-top:8px"></div>
+        ${isT ? '' : `<div class="field"><label>Reps added each week</label><select id="wrStep">${[1,2,3,4,5].map(v=>`<option value="${v}" ${step===v?'selected':''}>+${v} rep${v>1?'s':''}</option>`).join('')}</select></div>`}
+        <div class="field"><label>${isT ? 'Go up once you hold (sec)' : 'Go up in weight once you hit (reps on every set)'}</label><input type="number" inputmode="numeric" id="wrHi" value="${ex.hi}"></div>
+        <div class="field" style="margin-bottom:0"><label>${isT ? 'Start from (sec)' : 'Start back at (reps after a weight jump)'}</label><input type="number" inputmode="numeric" id="wrLo" value="${ex.lo}"></div>
+      </div>
+      ${(W.exRules||{})[key] ? `<button type="button" class="btn-secondary" style="width:100%;margin-top:12px" onclick="wkRuleReset()">Back to the default rule</button>` : ''}
+    </div>`);
+  sheetSwipeSave = ()=>wkRuleSave();
+}
+function wkRuleSave(){
+  const c = wkRuleCtx; if(!c) return;
+  const g = id=>{ const e = document.getElementById(id); return e ? e.value : ''; };
+  const own = parseFloat(g('wrIncOwn')), sel = parseFloat(g('wrInc'));
+  const inc = own > 0 ? Math.round(own*100)/100 : (sel > 0 ? sel : null);
+  let lo = parseInt(g('wrLo'),10), hi = parseInt(g('wrHi'),10), step = parseInt(g('wrStep'),10) || 1;
+  if(!(hi > 0)){ toast('Set when it goes up'); return; }
+  if(!(lo > 0)) lo = hi; if(lo > hi) [lo, hi] = [hi, lo];
+  wkRules()[c.key] = {inc, lo, hi, step};
+  /* keep the split and today's session showing the same numbers */
+  const W = wkS();
+  W.plans.forEach(p=>p.ex.forEach(e=>{ if(wkKey(e.name)===c.key){ e.lo = lo; e.hi = hi; e.inc = inc; e.step = step; } }));
+  const A = wkActive(); if(A) A.ex.forEach(e=>{ if(wkKey(e.name)===c.key){ e.lo = lo; e.hi = hi; e.inc = inc; e.step = step; } });
+  wkRuleCtx = null; sheetSwipeSave = null; saveState(); closeSheet(); renderWorkout();
+  toast('Saved: '+wkRuleTxt({name:c.key, lo, hi, inc, step}));
+}
+function wkRuleReset(){
+  const c = wkRuleCtx; if(!c) return;
+  delete wkRules()[c.key];
+  const W = wkS(), clear = e=>{ if(wkKey(e.name)===c.key){ e.inc = null; delete e.step; } };
+  W.plans.forEach(p=>p.ex.forEach(clear)); const A = wkActive(); if(A) A.ex.forEach(clear);
+  wkRuleCtx = null; sheetSwipeSave = null; saveState(); closeSheet(); renderWorkout(); toast('Back to the default rule');
+}
 </script>
 
 
