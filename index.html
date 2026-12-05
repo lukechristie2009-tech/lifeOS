@@ -3283,6 +3283,14 @@ html.di-on #diHalo{display:block;}
 #bootSplash .bs-x-next{width:100%;box-sizing:border-box;background:color-mix(in srgb,var(--card,#1c1c1f) 80%,transparent);border-radius:20px;padding:14px}
 #bootSplash .bs-x-next span{order:-1;margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent,#fff)}
 #bootSplash .bs-x-focus b{font-size:17px}
+#bootSplash .bs-x-list{width:100%;box-sizing:border-box;align-items:stretch;text-align:left;background:color-mix(in srgb,var(--card,#1c1c1f) 80%,transparent);border-radius:20px;padding:14px 16px}
+#bootSplash .bs-x-list span{order:-1;margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent,#fff)}
+#bootSplash .bs-x-list b{font-size:15px;font-weight:600;line-height:1.9}
+#bootSplash .bs-x-list b i{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid color-mix(in srgb,var(--text,#fff) 35%,transparent);vertical-align:-2px;margin-right:10px;box-sizing:border-box}
+#bootSplash .bs-x-list b i.ok{background:var(--accent,#fff);border-color:var(--accent,#fff)}
+#bootSplash .bs-x-list b i.ok + em{opacity:.45;text-decoration:line-through}
+#bootSplash .bs-x-list b em{font-style:normal}
+#bootSplash .bs-x-list b small{font-size:12px;color:var(--text-3,rgba(255,255,255,.5))}
 #bootSplash .bs-x-quote b{font-size:15px;font-weight:500;font-style:italic;color:var(--text-2,rgba(255,255,255,.75))}
 @media (prefers-reduced-motion:reduce){#bootSplash *,#bootSplash *::after{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 </style>
@@ -3446,6 +3454,14 @@ window.LifeSplash = (function(){
       clock: {go:'sched', need:false, fill:function(){ var d = new Date(), h = d.getHours(), m = d.getMinutes(); return {b:((h%12)||12)+':'+(m<10?'0':'')+m+(h<12?' am':' pm'), s:DAYS[d.getDay()]+' '+d.getDate()+' '+MONTHS[d.getMonth()]}; }},
       next:  {go:'routine', need:true, fill:function(){ var T = today(); if(!T.next) return {b:'All done', s:'Nothing left in today’s routine'}; return {b:safe(function(){ return plainTitle(T.next.title); }, T.next.title), s:'Up next'+(T.next.time ? ' · '+clock(T.next.time) : '')}; }},
       focus: {go:'today', need:false, fill:function(){ var s = S(); if(!s) return null; var f = s.mainFocus && s.mainFocus.text; return {b:f || 'No main focus set', s:'Main focus'}; }},
+      list:  {go:'today', need:false, fill:function(){
+        var s = S(); if(!s) return null;
+        var d = new Date(), t = safe(function(){ return todayISO(); }, d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2));
+        var l = s.todaysLists && s.todaysLists[t], L = l && Array.isArray(l.items) ? l.items.slice().sort(function(a,b){ return (a.order||0)-(b.order||0); }) : [];
+        if(!L.length) return {b:'Nothing on it yet', s:'Today’s List'};
+        var done = L.filter(function(x){ return x.done; }).length, show = L.filter(function(x){ return !x.done; }).concat(L.filter(function(x){ return x.done; })).slice(0, 5);
+        return {s:'Today’s List · '+done+'/'+L.length+' done', h: show.map(function(x){ return '<i class="'+(x.done?'ok':'')+'"></i><em>'+esc(safe(function(){ return plainTitle(x.title); }, x.title))+'</em>'; }).join('<br>') + (L.length > 5 ? '<br><small>+'+(L.length-5)+' more</small>' : '')};
+      }},
       quote: {go:'', need:false, fill:function(){ var s = S(); if(!s) return null; var q = (s.quotes||[]).filter(Boolean); return {b:q.length ? '“'+q[Math.floor(Math.random()*q.length)]+'”' : '“Show up today. That’s the whole job.”', s:''}; }}
     }[k];
     if(!X) return null;
@@ -3460,7 +3476,7 @@ window.LifeSplash = (function(){
         if(X.need && !appUp() && age < 4000) return 0;
         var v = safe(X.fill, null); if(!v && age < 3000) return 0;
         v = v || {b:'–', s:''};
-        node.querySelector('b').textContent = v.b; node.querySelector('span').textContent = v.s || '';
+        if(v.h) node.querySelector('b').innerHTML = v.h; else node.querySelector('b').textContent = v.b; node.querySelector('span').textContent = v.s || '';
         node.classList.add('in'); n = 1; return 1;
       }
     };
@@ -22205,7 +22221,7 @@ const SB_PARTS = [
   ['Start-up steps', [['st:data','📂','Opening your data'],['st:sync','☁️','Syncing'],['st:routine','🗓️','Today’s routine'],['st:workout','🏋️','Your workout'],['st:rem','🔔','Reminders'],['st:cu','🧾','Catch-ups']]],
   ['Dials', [['dl:today','⭕','Today dial'],['dl:week','📈','This week dial'],['dl:water','💧','Water dial'],['dl:streak','🔥','Gym streak dial']]],
   ['Big numbers', [['sx:gym','🏋️','Gym streak'],['sx:perfect','⭐','Perfect days'],['sx:week','📊','Week %'],['sx:left','✅','Tasks left'],['sx:rem','🔔','Reminders due']]],
-  ['Extras', [['clock','🕰️','Clock + date'],['next','⏭️','Up next'],['focus','🎯','Main focus'],['quote','💬','Quote']]]
+  ['Extras', [['clock','🕰️','Clock + date'],['list','📝','Today’s List'],['next','⏭️','Up next'],['focus','🎯','Main focus'],['quote','💬','Quote']]]
 ];
 const SB_DEF = ['mark','clock','dl:today','dl:streak','next','quote'];
 function sbPart(k){ for(const [,L] of SB_PARTS){ const p = L.find(x=>x[0]===k); if(p) return p; } return null; }
