@@ -3265,6 +3265,25 @@ html.di-on #diHalo{display:block;}
 @keyframes bsBreath{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}}
 @keyframes bsLift{0%{transform:none}30%{transform:scale(.94)}100%{transform:scale(1.35);opacity:0;filter:blur(4px)}}
 @keyframes bsOut{to{opacity:0;transform:scale(1.04);filter:blur(10px)}}
+/* tappable pieces + your own loading screen */
+#bootSplash [data-go]:not([data-go=""]){cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:14px;transition:opacity .45s cubic-bezier(.16,1,.3,1),transform .25s cubic-bezier(.2,.8,.2,1),background .2s}
+#bootSplash [data-go]:not([data-go=""]):active{transform:scale(.96)}
+#bootSplash .bs-picked{background:color-mix(in srgb,var(--accent,#fff) 18%,transparent)!important;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent,#fff) 55%,transparent)}
+#bootSplash .bs-step[data-go]{padding-left:8px;padding-right:8px}
+#bootSplash .bs-col{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;max-height:100%;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 30px) 20px 90px;box-sizing:border-box}
+#bootSplash.st-custom{justify-content:center}
+#bootSplash.st-custom .bs-body{margin-top:18px}
+#bootSplash.st-custom .bs-head + .bs-body{margin-top:26px}
+#bootSplash .bs-x{display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 12px;opacity:0;transform:translateY(8px)}
+#bootSplash .bs-x.in{opacity:1;transform:none}
+#bootSplash .bs-x b{font-size:20px;font-weight:700;line-height:1.25}
+#bootSplash .bs-x span{font-size:12.5px;color:var(--text-3,rgba(255,255,255,.5));margin-top:3px}
+#bootSplash .bs-x-clock b{font-size:52px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#bootSplash .bs-x-clock span{font-size:15px;color:var(--text-2,rgba(255,255,255,.75))}
+#bootSplash .bs-x-next{width:100%;box-sizing:border-box;background:color-mix(in srgb,var(--card,#1c1c1f) 80%,transparent);border-radius:20px;padding:14px}
+#bootSplash .bs-x-next span{order:-1;margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent,#fff)}
+#bootSplash .bs-x-focus b{font-size:17px}
+#bootSplash .bs-x-quote b{font-size:15px;font-weight:500;font-style:italic;color:var(--text-2,rgba(255,255,255,.75))}
 @media (prefers-reduced-motion:reduce){#bootSplash *,#bootSplash *::after{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 </style>
 <script>
@@ -3286,7 +3305,8 @@ window.LifeSplash = (function(){
   }
 
   /* ---- steps: real start-up work, each line ticks with what it found ---- */
-  function stepsStyle(){
+  function only(arr, keys){ if(!keys) return arr; return keys.map(function(k){ return arr.filter(function(x){ return x.k===k; })[0]; }).filter(Boolean); }
+  function stepsStyle(keys){
     var STEPS = [
       {t:'Opening your data', wait:4000, work:function(){
         var s = S(); if(!s) return null;
@@ -3331,9 +3351,11 @@ window.LifeSplash = (function(){
         return up.length ? 'Next catch-up at '+clock(up[0])+(lock?' · locked until ticked':'') : 'All of today’s catch-ups have opened';
       }}
     ];
+    ['data','sync','routine','workout','rem','cu'].forEach(function(k,j){ STEPS[j].k = k; STEPS[j].go = ['data','data','routine','workout','remind','catchup'][j]; });
+    STEPS = only(STEPS, keys);
     var i = -1, at = 0, MIN = 560;
     return {
-      html: '<ul class="bs-steps">'+STEPS.map(function(s){ return '<li class="bs-step"><span class="bs-ic"></span><span class="bs-tx"><span class="bs-t">'+esc(s.t)+'</span><span class="bs-d">&nbsp;</span></span></li>'; }).join('')+'</ul>',
+      html: '<ul class="bs-steps">'+STEPS.map(function(s){ return '<li class="bs-step" data-go="'+s.go+'"><span class="bs-ic"></span><span class="bs-tx"><span class="bs-t">'+esc(s.t)+'</span><span class="bs-d">&nbsp;</span></span></li>'; }).join('')+'</ul>',
       count: STEPS.length,
       begin: function(root){ STEPS.forEach(function(s, k){ s.li = root.querySelectorAll('.bs-step')[k]; }); i = 0; at = Date.now(); STEPS[0].li.classList.add('in','run'); },
       tick: function(){
@@ -3353,16 +3375,18 @@ window.LifeSplash = (function(){
   }
 
   /* ---- dials: today, this week, water, gym streak fill to their real values ---- */
-  function dialsStyle(){
+  function dialsStyle(keys){
     var D = [
       {l:'Today', get:function(){ var T = today(); return {p: T.n ? T.done/T.n : 0, v:T.done, suf:'/'+T.n, s: T.n-T.done ? (T.n-T.done)+' left' : 'All done'}; }},
       {l:'This week', get:function(){ var p = safe(function(){ return tlWeekPct(); }, null); return {p: p==null ? 0 : p/100, v: p==null ? 0 : p, suf:'%', s:'of tasks done'}; }},
       {l:'Water', get:function(){ var w = reqSum('water'); return {p: w.goal ? w.got/w.goal : 0, v:w.got, dec: w.got%1 ? 1 : 0, suf:' L', s: w.goal ? 'of '+w.goal+' L' : 'No target'}; }},
       {l:'Gym streak', get:function(){ var n = safe(function(){ return wkStreak(); }, 0), b = safe(function(){ return wkBestStreak(); }, n) || 1; return {p: Math.min(1, n/Math.max(b,1)), v:n, suf:'d', s: n>=b ? 'Your best ever' : 'Best '+b+'d'}; }}
     ];
+    ['today','week','water','streak'].forEach(function(k,j){ D[j].k = k; D[j].go = ['routine','timeline','catchup','workout'][j]; });
+    D = only(D, keys);
     var shown = 0, at = 0, root;
     return {
-      html: '<div class="bs-dials">'+D.map(function(d){ return '<div class="bs-dial wait"><svg viewBox="0 0 96 96" fill="none"><circle class="tr" cx="48" cy="48" r="40" stroke-width="8"/><circle class="fg" cx="48" cy="48" r="40" stroke-width="8" stroke-linecap="round"/></svg><div class="v"><span>–</span><small></small></div><div class="l">'+esc(d.l)+'</div><div class="s">&nbsp;</div></div>'; }).join('')+'</div>',
+      html: '<div class="bs-dials">'+D.map(function(d){ return '<div class="bs-dial wait" data-go="'+d.go+'"><svg viewBox="0 0 96 96" fill="none"><circle class="tr" cx="48" cy="48" r="40" stroke-width="8"/><circle class="fg" cx="48" cy="48" r="40" stroke-width="8" stroke-linecap="round"/></svg><div class="v"><span>–</span><small></small></div><div class="l">'+esc(d.l)+'</div><div class="s">&nbsp;</div></div>'; }).join('')+'</div>',
       count: D.length,
       begin: function(r){ root = r; var els = r.querySelectorAll('.bs-dial'); D.forEach(function(d,k){ d.el = els[k]; setTimeout(function(){ d.el.classList.add('in'); }, k*110); }); at = Date.now(); },
       tick: function(){
@@ -3381,7 +3405,7 @@ window.LifeSplash = (function(){
   }
 
   /* ---- stats: your big numbers count up ---- */
-  function statsStyle(){
+  function statsStyle(keys){
     var R = [
       {get:function(){ var n = safe(function(){ return wkStreak(); }, 0); return {v:n, suf:'d', t:'gym streak'+(safe(function(){ return wkBestStreak(); }, 0)<=n && n ? ' · your best ever' : '')}; }},
       {get:function(){ var n = safe(function(){ return computePerfectDayStreak(); }, 0); return {v:n, suf:'d', t:n===1 ? 'perfect day in a row' : 'perfect days in a row'}; }},
@@ -3389,9 +3413,11 @@ window.LifeSplash = (function(){
       {get:function(){ var T = today(); return {v:T.n-T.done, suf:'', t:(T.n-T.done===1?'task':'tasks')+' left today'+(T.next ? ' · next '+safe(function(){ return plainTitle(T.next.title); }, '') : '')}; }},
       {get:function(){ var s = S(), t = safe(function(){ return todayISO(); }, ''); var n = s ? (s.reminders||[]).filter(function(r){ return !r.done && !r.dismissed && r.date && r.date <= t; }).length : 0; return {v:n, suf:'', t:n===1 ? 'reminder due' : 'reminders due'}; }}
     ];
+    ['gym','perfect','week','left','rem'].forEach(function(k,j){ R[j].k = k; R[j].go = ['workout','history','timeline','routine','remind'][j]; });
+    R = only(R, keys);
     var shown = 0, at = 0;
     return {
-      html: '<div class="bs-stats">'+R.map(function(){ return '<div class="bs-stat"><b><i>0</i><small></small></b><span>&nbsp;</span></div>'; }).join('')+'</div>',
+      html: '<div class="bs-stats">'+R.map(function(x){ return '<div class="bs-stat" data-go="'+x.go+'"><b><i>0</i><small></small></b><span>&nbsp;</span></div>'; }).join('')+'</div>',
       count: R.length,
       begin: function(r){ var els = r.querySelectorAll('.bs-stat'); R.forEach(function(x,k){ x.el = els[k]; }); at = Date.now(); },
       tick: function(){
@@ -3413,12 +3439,65 @@ window.LifeSplash = (function(){
     return { html:'', count:4, begin:function(){ at = Date.now(); }, tick:function(){ if(n < 4 && Date.now()-at > 500 + n*600 && (n < 3 || appUp())) n++; return n; } };
   }
 
+  /* ---- extras for your own loading screen: clock, up next, main focus, quote ---- */
+  var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'], MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  function extraStyle(k){
+    var X = {
+      clock: {go:'sched', need:false, fill:function(){ var d = new Date(), h = d.getHours(), m = d.getMinutes(); return {b:((h%12)||12)+':'+(m<10?'0':'')+m+(h<12?' am':' pm'), s:DAYS[d.getDay()]+' '+d.getDate()+' '+MONTHS[d.getMonth()]}; }},
+      next:  {go:'routine', need:true, fill:function(){ var T = today(); if(!T.next) return {b:'All done', s:'Nothing left in today’s routine'}; return {b:safe(function(){ return plainTitle(T.next.title); }, T.next.title), s:'Up next'+(T.next.time ? ' · '+clock(T.next.time) : '')}; }},
+      focus: {go:'today', need:false, fill:function(){ var s = S(); if(!s) return null; var f = s.mainFocus && s.mainFocus.text; return {b:f || 'No main focus set', s:'Main focus'}; }},
+      quote: {go:'', need:false, fill:function(){ var s = S(); if(!s) return null; var q = (s.quotes||[]).filter(Boolean); return {b:q.length ? '“'+q[Math.floor(Math.random()*q.length)]+'”' : '“Show up today. That’s the whole job.”', s:''}; }}
+    }[k];
+    if(!X) return null;
+    var at = 0, n = 0, node;
+    return {
+      html: '<div class="bs-x bs-x-'+k+'" data-go="'+X.go+'"><b>&nbsp;</b><span></span></div>',
+      count: 1,
+      begin: function(r){ node = r.querySelector('.bs-x'); at = Date.now(); },
+      tick: function(){
+        if(n) return 1;
+        var age = Date.now() - at; if(age < 450) return 0;
+        if(X.need && !appUp() && age < 4000) return 0;
+        var v = safe(X.fill, null); if(!v && age < 3000) return 0;
+        v = v || {b:'–', s:''};
+        node.querySelector('b').textContent = v.b; node.querySelector('span').textContent = v.s || '';
+        node.classList.add('in'); n = 1; return 1;
+      }
+    };
+  }
+  var CUSTOM_DEF = ['mark','clock','dl:today','dl:streak','next','quote'];
+  function customStyle(list){
+    list = (Array.isArray(list) && list.length ? list : CUSTOM_DEF).filter(function(k, i, a){ return typeof k==='string' && a.indexOf(k)===i; });
+    var fam = function(k){ return /^(st|dl|sx):/.test(k) ? k.slice(0,2) : k; };
+    var secs = [];
+    list.forEach(function(k){ var f = fam(k), last = secs[secs.length-1];
+      if(last && last.f===f && f.length===2) last.keys.push(k.slice(3));
+      else secs.push({f:f, keys:[f.length===2 ? k.slice(3) : k]}); });
+    secs.forEach(function(s){ s.M = s.f==='st' ? stepsStyle(s.keys) : s.f==='dl' ? dialsStyle(s.keys) : s.f==='sx' ? statsStyle(s.keys) : s.f==='mark' ? null : extraStyle(s.f); if(s.M && !s.M.count) s.M = null; });
+    var hasMark = secs.some(function(s){ return s.f==='mark'; });
+    var parts = secs.filter(function(s){ return s.M; });
+    if(!parts.length){ var mm = {f:'min', M:minimalStyle(), bare:true}; secs.push(mm); parts = [mm]; }
+    var total = parts.reduce(function(a, s){ return a + s.M.count; }, 0), cur = 0, base = 0, root;
+    function start(i){ var s = parts[i]; var box = root.querySelector('[data-sec="'+secs.indexOf(s)+'"]') || root; try{ s.M.begin(box); }catch(e){} }
+    return {
+      html: '', count: total, hasMark: hasMark,
+      layout: function(head){ return secs.map(function(s, i){ return s.f==='mark' ? head : s.bare ? '' : s.M ? '<div class="bs-body" data-sec="'+i+'">'+s.M.html+'</div>' : ''; }).join(''); },
+      begin: function(r){ root = r; cur = 0; base = 0; start(0); },
+      tick: function(){
+        if(cur >= parts.length) return total;
+        var n = parts[cur].M.tick();
+        if(n >= parts[cur].M.count){ base += parts[cur].M.count; cur++; if(cur < parts.length) start(cur); return base; }
+        return base + n;
+      }
+    };
+  }
+
   function pick(c0){
     var c = c0 || {};
     try{ if(!c0) c = (S() && S().splash) || {}; }catch(e){}
     var st = c.style || 'steps';
     if(st==='shuffle') st = STYLES[Math.floor(Math.random()*STYLES.length)];
-    return {style: STYLES.indexOf(st)>-1 || st==='off' ? st : 'steps', len: Math.max(1, Math.min(12, Number(c.len)||5))};
+    return {style: STYLES.indexOf(st)>-1 || st==='off' || st==='custom' ? st : 'steps', len: Math.max(1, Math.min(12, Number(c.len)||5)), custom: c.custom};
   }
 
   function run(opts){
@@ -3428,15 +3507,16 @@ window.LifeSplash = (function(){
     var el = document.getElementById('bootSplash');
     if(style==='off'){ if(el) el.parentNode.removeChild(el); return; }
     if(!el){ el = document.createElement('div'); el.id = 'bootSplash'; el.setAttribute('aria-hidden','true'); document.body.appendChild(el); }
-    var M = ({steps:stepsStyle, dials:dialsStyle, stats:statsStyle, minimal:minimalStyle})[style]();
+    var M = style==='custom' ? customStyle(opts.custom || P.custom) : ({steps:stepsStyle, dials:dialsStyle, stats:statsStyle, minimal:minimalStyle})[style]();
     var t0 = Date.now(), done = false, hr = new Date().getHours(), greet = (hr<12?'Good morning':hr<18?'Good afternoon':'Good evening') + ', Luke';
     el.className = 'st-'+style;
-    el.innerHTML = '<div class="bs-glow"></div><div class="bs-head"><div class="bs-tile"><svg viewBox="0 0 70 70" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle class="bs-track" cx="35" cy="35" r="30" stroke-width="6"/><circle class="bs-ring" cx="35" cy="35" r="30" stroke-width="6"/><path class="bs-tick" d="M22 36.5l9 9 17-19" stroke-width="7"/></svg></div><div class="bs-name">Life<em>OS</em></div><div class="bs-hi">'+esc(greet)+'</div></div>'
-      + (M.html ? '<div class="bs-body">'+M.html+'</div>' : '')
-      + '<div class="bs-bar"><i></i></div><div class="bs-skip">Tap to skip</div>';
+    var HEAD = '<div class="bs-head"><div class="bs-tile"><svg viewBox="0 0 70 70" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle class="bs-track" cx="35" cy="35" r="30" stroke-width="6"/><circle class="bs-ring" cx="35" cy="35" r="30" stroke-width="6"/><path class="bs-tick" d="M22 36.5l9 9 17-19" stroke-width="7"/></svg></div><div class="bs-name">Life<em>OS</em></div><div class="bs-hi">'+esc(greet)+'</div></div>';
+    el.innerHTML = '<div class="bs-glow"></div>'
+      + (M.layout ? '<div class="bs-col">'+M.layout(HEAD)+'</div>' : HEAD + (M.html ? '<div class="bs-body">'+M.html+'</div>' : ''))
+      + '<div class="bs-bar"><i></i></div><div class="bs-skip">'+(style==='minimal' ? 'Tap to skip' : 'Tap a line to open it · tap anywhere else to skip')+'</div>';
     var bar = el.querySelector('.bs-bar i'), ring = el.querySelector('.bs-ring'), hi = el.querySelector('.bs-hi');
     try{ var m = document.querySelector('meta[name="theme-color"]'); m && m.setAttribute('content', getComputedStyle(el).backgroundColor); }catch(e){}
-    function progress(n){ var f = Math.min(1, n/M.count); bar.style.width = Math.round(f*100)+'%'; ring.style.strokeDashoffset = String(189*(1-f)); }
+    function progress(n){ var f = Math.min(1, n/M.count); bar.style.width = Math.round(f*100)+'%'; if(ring) ring.style.strokeDashoffset = String(189*(1-f)); }
     var begun = false, errs = 0;
     setTimeout(function(){ try{ M.begin(el); }catch(e){} begun = true; }, 600);
     var pt = setInterval(function(){
@@ -3448,16 +3528,28 @@ window.LifeSplash = (function(){
     function ready(){
       if(done) return; done = true; clearInterval(pt);
       el.classList.add('ready');
-      hi.textContent = 'Ready. ' + greet + '.'; hi.style.color = 'var(--text-2)';
+      if(hi){ hi.textContent = 'Ready. ' + greet + '.'; hi.style.color = 'var(--text-2)'; }
       setTimeout(leave, Math.max(700, len - (Date.now() - t0)));
     }
     function leave(){
       if(!el.parentNode || el.classList.contains('out')) return;
       if(!appUp() && Date.now() - t0 < 9000){ setTimeout(leave, 200); return; }
       el.classList.add('out');
+      if(pendingGo){ var g = pendingGo; pendingGo = null; setTimeout(function(){ try{ if(typeof window.__splashGo==='function') window.__splashGo(g); }catch(e){ console.error(e); } }, 300); }
       setTimeout(function(){ try{ if(typeof fxEnter==='function') fxEnter(); }catch(e){} }, 420);
       setTimeout(function(){ if(el && el.parentNode) el.parentNode.removeChild(el); }, 900);
     }
+    /* tap a line, dial or number to go straight to it (works even with "Tap to skip" off) */
+    var pendingGo = null;
+    el.addEventListener('click', function(e){
+      var g = e.target.closest && e.target.closest('[data-go]'), k = g && g.getAttribute('data-go');
+      if(!k) return;
+      e.stopImmediatePropagation();
+      if(Date.now()-t0 < 400 || el.classList.contains('out')) return;
+      g.classList.add('bs-picked'); pendingGo = k; done = true; clearInterval(pt);
+      try{ if(navigator.vibrate) navigator.vibrate(10); }catch(_){}
+      setTimeout(leave, 160);
+    });
     el.onclick = function(){ if(Date.now()-t0 > 600 && appUp()){ done = true; clearInterval(pt); leave(); } };
     setTimeout(function(){ if(!done){ done = true; clearInterval(pt); } leave(); }, len + 7000);
   }
@@ -21926,5 +22018,338 @@ function wkRuleReset(){
 }
 </script>
 
+
+<style id="lifeos-dec6-css">
+/* ---- 6 Dec 2026: hold-and-drag kit ---- */
+[data-ld]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ld-armed{transform:scale(.97);transition:transform .15s}
+.ld-src{opacity:.3!important}
+.ld-ghost{position:fixed;left:0;top:0;z-index:2147483600;pointer-events:none;padding:9px 14px;border-radius:999px;background:var(--accent);color:var(--accent-ink,#000);font-size:14px;font-weight:700;box-shadow:0 12px 30px -8px rgba(0,0,0,.55);white-space:nowrap;max-width:70vw;overflow:hidden;text-overflow:ellipsis;transition:background .15s}
+.ld-ghost.rm{background:var(--red,#ff453a);color:#fff}
+.ld-mark{position:fixed;z-index:2147483599;pointer-events:none;background:var(--accent);border-radius:3px;box-shadow:0 0 10px var(--accent)}
+.ld-zone-live{outline:2px dashed color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:4px}
+/* ---- Dashboard tiles editor: draggable preview ---- */
+.dte-inner .dte-card{pointer-events:auto!important;cursor:grab}
+.dte-inner .dte-card .dx-grid > .dx-t{pointer-events:auto!important;cursor:grab}
+.dte-tray-tag{margin-left:8px;font-size:11px;color:var(--text-3)}
+/* ---- loading screen builder ---- */
+.sb-phone{margin:4px auto 12px;width:236px;min-height:420px;border-radius:34px;padding:14px 10px 22px;background:var(--bg);border:1px solid var(--sep);box-shadow:var(--shadow,none);box-sizing:border-box;position:relative}
+.sb-phone::before{content:"";display:block;width:70px;height:18px;border-radius:12px;background:#000;margin:0 auto 12px}
+.sb-zone{min-height:360px;display:flex;flex-direction:column;gap:6px}
+.sb-empty{margin:auto;text-align:center;color:var(--text-3);font-size:13px;padding:30px 10px}
+.sbp{position:relative;display:flex;align-items:center;gap:8px;padding:8px 30px 8px 10px;border-radius:14px;background:color-mix(in srgb,var(--card) 70%,transparent);border:1px solid var(--sep);font-size:12px;color:var(--text);cursor:grab}
+.sbp i{flex:none;font-style:normal}
+.sbp .sbp-x{position:absolute;right:4px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;border:0;background:var(--red,#ff453a);color:#fff;font-size:12px;line-height:22px;padding:0;cursor:pointer}
+.sbp-mark{flex-direction:column;gap:2px;padding:12px 10px}
+.sbp-mark .t{width:34px;height:34px;border-radius:10px;background:linear-gradient(160deg,var(--card),color-mix(in srgb,var(--accent) 30%,var(--card)));border:1px solid var(--sep)}
+.sbp-mark b{font-size:14px}.sbp-mark b em{font-style:normal;color:var(--accent)}
+.sbp-mark span{font-size:10.5px;color:var(--text-3)}
+.sbp-st i{width:14px;height:14px;border-radius:50%;background:var(--accent)}
+.sbp-dl i{width:22px;height:22px;border-radius:50%;border:3px solid var(--accent);border-right-color:color-mix(in srgb,var(--text) 15%,transparent);box-sizing:border-box}
+.sbp-sx b{font-size:20px;font-weight:800;min-width:30px;text-align:right}
+.sbp-clock{flex-direction:column;gap:0}.sbp-clock b{font-size:24px;font-weight:800}.sbp-clock span{font-size:10.5px;color:var(--text-3)}
+.sbp-quote span{font-style:italic;color:var(--text-2)}
+.sb-tray-h{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);margin:14px 4px 6px}
+.sb-tray{display:flex;flex-wrap:wrap;gap:8px}
+.sb-chip{display:inline-flex;align-items:center;gap:6px;padding:9px 12px;border-radius:999px;border:1px solid var(--sep);background:var(--card);color:var(--text);font-size:13.5px;font-weight:600;cursor:grab;touch-action:manipulation}
+.sb-chip.on{opacity:.45;cursor:default}
+.sb-chip.on::after{content:"✓";color:var(--accent);margin-left:2px}
+.sb-actions{display:flex;gap:10px;justify-content:center;margin:0 0 6px}
+</style>
+<script id="lifeos-dec6">
+/* ============ 6 Dec 2026 ============
+   1. Loading screen is interactive: tap a step, dial, number or extra to jump
+      straight to it (see LifeSplash: data-go). window.__splashGo does the jump.
+   2. "Make your own" loading screen (state.splash.style='custom',
+      state.splash.custom = ['mark','clock','dl:today',...]) built by holding and
+      dragging pieces from a tray into a phone-shaped canvas.
+   3. Dashboard tiles editor: hold and drag cards in the small Dashboard to move
+      them, drag them out to take them off, and drag cards/data tiles from
+      "Add to Dashboard" into the exact spot you want.
+   Shared hold-and-drag kit: [data-ld=key][data-ld-type][data-ld-label] items,
+   dropped into [data-ld-zone][data-ld-accept][data-ld-cb] zones. */
+
+/* ---------- 1. where a tap on the loading screen goes ---------- */
+window.__splashGo = function(k){
+  try{ closeSheet(); }catch(e){}
+  switch(k){
+    case 'routine': navTo('dashboard'); setTimeout(()=>dzScrollTo('.dz-routine', ()=>openActivity('life')), 120); break;
+    case 'workout': navTo('workout'); try{ renderWorkout(); }catch(e){} break;
+    case 'catchup': openCatchUp(); break;
+    case 'dashboard': case '': break;
+    default: openActivity(k);
+  }
+};
+/* keep every loading-screen setting (skip, custom) when one changes */
+splashCfg = function(){ const c = state.splash && typeof state.splash==='object' ? state.splash : {}; return Object.assign({}, c, {style: c.style||'steps', len: Number(c.len)||5}); };
+splashPreview = function(style){ try{ if(document.getElementById('bootSplash')) return; const c = splashCfg(); LifeSplash.run({style: style || c.style, len: c.len, cfg: c, custom: c.custom}); }catch(e){ console.error(e); } };
+SPLASH_OPTS.splice(4, 0, ['custom', 'Make your own', 'Hold and drag in the pieces you want']);
+(function(){
+  const _f = splashSettingsHtml;
+  splashSettingsHtml = function(){
+    const h = _f.apply(this, arguments), c = splashCfg();
+    const n = Array.isArray(c.custom) && c.custom.length ? c.custom.length : 0;
+    const row = `<div class="row" style="cursor:pointer" onclick="sbOpen()"><div class="row-text"><div class="row-title">✨ Build your own loading screen</div><div class="row-sub">${n ? n+' piece'+(n===1?'':'s')+(c.style==='custom' ? ' · in use' : ' · not in use') : 'Drag in steps, dials, big numbers, a clock, up next and more'}. Tap anything on the loading screen to jump to it</div></div><div class="chevron">›</div></div>`;
+    const i = h.indexOf('<div class="card">');
+    return i < 0 ? h + row : h.slice(0, i+18) + row + h.slice(i+18);
+  };
+})();
+
+/* ---------- shared hold-and-drag kit ---------- */
+(function(){
+  let d = null, sup = 0;
+  const HOLD = 300;
+  function clipOk(z, x, y){ const c = z.closest('[data-ld-clip]'); if(!c) return true; const r = c.getBoundingClientRect(); return x>=r.left && x<=r.right && y>=r.top && y<=r.bottom; }
+  function zoneAt(x, y, type){
+    let best = null, ba = Infinity;
+    document.querySelectorAll('[data-ld-zone]').forEach(z=>{
+      if(!z.offsetParent) return;
+      if((' '+(z.dataset.ldAccept||'')+' ').indexOf(' '+type+' ') < 0) return;
+      const r = z.getBoundingClientRect(), pad = 14;
+      if(x>=r.left-pad && x<=r.right+pad && y>=r.top-pad && y<=r.bottom+pad && clipOk(z, x, y)){ const a = r.width*r.height; if(a < ba){ ba = a; best = z; } }
+    });
+    return best;
+  }
+  function itemsOf(z){ return Array.from(z.children).filter(c=>c.hasAttribute('data-ld') && c !== d.el); }
+  function indexAt(z, x, y){
+    const L = itemsOf(z); let i = 0;
+    for(; i<L.length; i++){
+      const r = L[i].getBoundingClientRect();
+      if(y < r.top) break;
+      if(y <= r.bottom && (z.hasAttribute('data-ld-grid') ? x < r.left + r.width/2 : y < r.top + r.height/2)) break;
+    }
+    return {i, L};
+  }
+  function showMark(z, i, L){
+    if(!d.mark){ d.mark = document.createElement('div'); d.mark.className = 'ld-mark'; document.body.appendChild(d.mark); }
+    const m = d.mark, zr = z.getBoundingClientRect(), grid = z.hasAttribute('data-ld-grid');
+    let r, before = i < L.length;
+    if(L.length) r = L[before ? i : L.length-1].getBoundingClientRect();
+    if(!L.length){ Object.assign(m.style, {left: zr.left+8+'px', top: zr.top+10+'px', width: Math.max(20, zr.width-16)+'px', height:'3px'}); }
+    else if(grid){ const xx = before ? r.left-3 : r.right+1; Object.assign(m.style, {left: xx+'px', top: r.top+'px', width:'3px', height: r.height+'px'}); }
+    else { const yy = before ? r.top-4 : r.bottom+2; Object.assign(m.style, {left: Math.max(zr.left, r.left)+'px', top: yy+'px', width: Math.min(zr.width, r.width)+'px', height:'3px'}); }
+    m.style.display = '';
+  }
+  function hideMark(){ if(d && d.mark) d.mark.style.display = 'none'; }
+  function scrollers(){ return [d.el.closest('[data-ld-clip]'), document.getElementById('sheet')].concat(Array.from(document.querySelectorAll('[data-ld-clip]'))).filter((x,i,a)=>x && a.indexOf(x)===i); }
+  function loop(){
+    if(!d || !d.moving) return;
+    scrollers().forEach(s=>{ const r = s.getBoundingClientRect(); if(d.px < r.left || d.px > r.right) return;
+      if(d.py < r.top + 44 && d.py > r.top - 30) s.scrollTop -= 9; else if(d.py > r.bottom - 44 && d.py < r.bottom + 30) s.scrollTop += 9; });
+    move(); d.raf = requestAnimationFrame(loop);
+  }
+  function move(){
+    d.ghost.style.transform = `translate(${d.px - d.ghost.offsetWidth/2}px, ${d.py - d.ghost.offsetHeight - 26}px)`;
+    const z = zoneAt(d.px, d.py, d.type);
+    document.querySelectorAll('.ld-zone-live').forEach(x=>{ if(x!==z) x.classList.remove('ld-zone-live'); });
+    d.zone = z;
+    if(z){ z.classList.add('ld-zone-live'); const {i, L} = indexAt(z, d.px, d.py); d.index = i; d.order = L.map(c=>c.getAttribute('data-ld')); showMark(z, i, L); d.ghost.classList.remove('rm'); d.ghost.textContent = d.label; }
+    else { hideMark(); const rm = !!d.from; d.ghost.classList.toggle('rm', rm); d.ghost.textContent = rm ? '✕ Take off: '+d.label : d.label; }
+  }
+  function begin(){
+    d.moving = true; d.el.classList.remove('ld-armed'); d.el.classList.add('ld-src');
+    d.ghost = document.createElement('div'); d.ghost.className = 'ld-ghost'; d.ghost.textContent = d.label; document.body.appendChild(d.ghost);
+    loop();
+  }
+  function end(commit){
+    if(!d) return; const x = d; d = null;
+    clearTimeout(x.t); if(x.raf) cancelAnimationFrame(x.raf);
+    x.el.classList.remove('ld-armed','ld-src');
+    if(x.ghost) x.ghost.remove(); if(x.mark) x.mark.remove();
+    document.querySelectorAll('.ld-zone-live').forEach(z=>z.classList.remove('ld-zone-live'));
+    if(!x.moving){ if(x.armed) sup = Date.now() + 400; return; }
+    sup = Date.now() + 450;
+    if(!commit) return;
+    const info = {key: x.key, type: x.type, from: x.from ? x.from.dataset.ldZone : null, zone: x.zone ? x.zone.dataset.ldZone : null, index: x.index, order: x.order || []};
+    const z = x.zone || x.from; if(!z) return;
+    if(!x.zone && !x.from) return;
+    const cb = z.dataset.ldCb;
+    if(cb && typeof window[cb]==='function'){ try{ window[cb](info); }catch(e){ console.error('drop', e); } }
+  }
+  document.addEventListener('pointerdown', e=>{
+    if(e.button > 0 || d) return;
+    const el = e.target.closest && e.target.closest('[data-ld]'); if(!el) return;
+    if(e.target.closest('.dte-x,.sbp-x,input,textarea,select')) return;
+    d = {el, key: el.getAttribute('data-ld'), type: el.dataset.ldType || 'item', label: el.dataset.ldLabel || el.textContent.trim().slice(0,40), from: el.parentElement && el.parentElement.closest('[data-ld-zone]'),
+      x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, mouse: e.pointerType==='mouse', armed:false, moving:false,
+      t: setTimeout(()=>{ if(!d) return; d.armed = true; d.el.classList.add('ld-armed'); try{ if(navigator.vibrate) navigator.vibrate(12); }catch(_){} }, HOLD)};
+    if(d.from && d.from.dataset.ldZone && d.from.parentElement && !d.from.contains(el)) d.from = null;
+  }, {passive:true});
+  document.addEventListener('pointermove', e=>{
+    if(!d) return;
+    d.px = e.clientX; d.py = e.clientY;
+    const dist = Math.hypot(e.clientX-d.x, e.clientY-d.y);
+    if(!d.moving){
+      if(d.armed){ if(dist > 4) begin(); return; }
+      if(d.mouse && dist > 6){ d.armed = true; begin(); return; }
+      if(dist > 9) end(false);
+    }
+  }, {passive:true});
+  document.addEventListener('pointerup', ()=>end(true), {passive:true});
+  document.addEventListener('pointercancel', ()=>{ if(d && (d.armed || d.moving)) return; end(false); }, {passive:true});
+  window.addEventListener('touchmove', e=>{
+    if(!d || !(d.armed || d.moving)) return;
+    if(e.cancelable) e.preventDefault(); e.stopPropagation();
+    const t = e.touches && e.touches[0]; if(!t) return;
+    d.px = t.clientX; d.py = t.clientY;   // in case iOS stops sending pointer moves
+    if(!d.moving && Math.hypot(t.clientX-d.x, t.clientY-d.y) > 4) begin();
+  }, {passive:false, capture:true});
+  window.addEventListener('touchend', ()=>{ if(d && (d.armed || d.moving)) end(true); }, {capture:true});
+  window.addEventListener('contextmenu', e=>{ if(d && (d.armed || d.moving)) e.preventDefault(); }, true);
+  document.addEventListener('click', e=>{ if(Date.now() < sup){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+})();
+
+/* ---------- 2. build your own loading screen ---------- */
+const SB_PARTS = [
+  ['Header', [['mark','✨','LifeOS mark + greeting']]],
+  ['Start-up steps', [['st:data','📂','Opening your data'],['st:sync','☁️','Syncing'],['st:routine','🗓️','Today’s routine'],['st:workout','🏋️','Your workout'],['st:rem','🔔','Reminders'],['st:cu','🧾','Catch-ups']]],
+  ['Dials', [['dl:today','⭕','Today dial'],['dl:week','📈','This week dial'],['dl:water','💧','Water dial'],['dl:streak','🔥','Gym streak dial']]],
+  ['Big numbers', [['sx:gym','🏋️','Gym streak'],['sx:perfect','⭐','Perfect days'],['sx:week','📊','Week %'],['sx:left','✅','Tasks left'],['sx:rem','🔔','Reminders due']]],
+  ['Extras', [['clock','🕰️','Clock + date'],['next','⏭️','Up next'],['focus','🎯','Main focus'],['quote','💬','Quote']]]
+];
+const SB_DEF = ['mark','clock','dl:today','dl:streak','next','quote'];
+function sbPart(k){ for(const [,L] of SB_PARTS){ const p = L.find(x=>x[0]===k); if(p) return p; } return null; }
+let sbDraft = null;
+function sbOpen(){
+  const c = splashCfg();
+  sbDraft = (Array.isArray(c.custom) && c.custom.length ? c.custom : SB_DEF).filter(k=>sbPart(k));
+  sbRender();
+}
+function sbBlock(k){
+  const p = sbPart(k); if(!p) return '';
+  const [, ic, name] = p, f = k.slice(0,3);
+  let inner;
+  if(k==='mark'){ const hr = new Date().getHours(); inner = `<span class="t"></span><b>Life<em>OS</em></b><span>${hr<12?'Good morning':hr<18?'Good afternoon':'Good evening'}, Luke</span>`; }
+  else if(f==='st:') inner = `<i></i><span>${escapeHtml(name)}</span>`;
+  else if(f==='dl:') inner = `<i></i><span>${escapeHtml(name)}</span>`;
+  else if(f==='sx:') inner = `<b>${ic}</b><span>${escapeHtml(name)}</span>`;
+  else if(k==='clock'){ const d = new Date(), h = d.getHours(), m = d.getMinutes(); inner = `<b>${(h%12)||12}:${m<10?'0':''}${m}</b><span>Clock + date</span>`; }
+  else inner = `<i>${ic}</i><span>${escapeHtml(name)}</span>`;
+  const cls = k==='mark' ? 'sbp-mark' : k==='clock' ? 'sbp-clock' : f==='st:' ? 'sbp-st' : f==='dl:' ? 'sbp-dl' : f==='sx:' ? 'sbp-sx' : 'sbp-'+k;
+  return `<div class="sbp ${cls}" data-ld="${k}" data-ld-type="sb" data-ld-label="${escapeHtml(ic+' '+name)}" data-swipe>${inner}<button type="button" class="sbp-x" aria-label="Take off ${escapeHtml(name)}" onclick="sbRemove('${k}')">✕</button></div>`;
+}
+function sbRender(){
+  const d = sbDraft; if(!d) return;
+  const sh = document.getElementById('sheet'), keep = sh ? sh.scrollTop : 0;
+  const inUse = splashCfg().style === 'custom';
+  openSheet(`
+    <div class="sheet-header"><button class="sheet-btn" onclick="sbDraft=null;closeSheet()">Cancel</button><h2>Your loading screen</h2><button class="sheet-btn bold" onclick="sbSave()">Save</button></div>
+    <div class="sheet-body">
+      <p class="dte-hint">Hold a piece and drag it into the screen. Drag pieces up and down to move them, or out of the screen (or tap ✕) to take them off. Tap a piece below to add it at the bottom. Dials next to each other sit side by side.</p>
+      <div class="sb-phone" data-swipe><div class="sb-zone" data-ld-zone="sb" data-ld-accept="sb" data-ld-cb="sbDrop">${d.length ? d.map(sbBlock).join('') : '<div class="sb-empty">Empty. Drag pieces in from below</div>'}</div></div>
+      <div class="sb-actions"><button type="button" class="chip" onclick="sbPreview()">▶ Preview</button><button type="button" class="chip" onclick="sbDraft=SB_DEF.slice();sbRender()">Reset</button></div>
+      ${SB_PARTS.map(([h, L])=>`<div class="sb-tray-h">${h}</div><div class="sb-tray">${L.map(([k, ic, name])=>{ const on = d.indexOf(k)>-1;
+        return `<button type="button" class="sb-chip${on?' on':''}" ${on ? '' : `data-ld="${k}" data-ld-type="sb" data-ld-label="${escapeHtml(ic+' '+name)}" data-swipe onclick="sbAdd('${k}')"`}>${ic} ${escapeHtml(name)}</button>`; }).join('')}</div>`).join('')}
+      <div class="hint" style="margin-top:14px">${inUse ? 'This is your loading screen now.' : 'Saving switches your loading screen to this one.'} On the real one, tap any step, dial, number, up next or clock to jump straight to it.</div>
+    </div>`);
+  sheetSwipeSave = ()=>sbSave();
+  const sh2 = document.getElementById('sheet'); if(sh2) sh2.scrollTop = keep;
+}
+function sbDrop(o){
+  if(!sbDraft) return;
+  const L = sbDraft.filter(k=>k!==o.key);
+  if(o.zone === 'sb'){
+    const before = o.order[o.index];
+    const at = before ? L.indexOf(before) : L.length;
+    L.splice(at < 0 ? L.length : at, 0, o.key);
+  } else if(o.from === 'sb' && !o.zone){ toast('Taken off'); }
+  sbDraft = L; sbRender();
+}
+function sbAdd(k){ if(!sbDraft || sbDraft.indexOf(k)>-1) return; sbDraft.push(k); sbRender(); }
+function sbRemove(k){ if(!sbDraft) return; sbDraft = sbDraft.filter(x=>x!==k); sbRender(); }
+function sbPreview(){ if(!sbDraft || !sbDraft.length){ toast('Add something first'); return; } try{ if(document.getElementById('bootSplash')) return; LifeSplash.run({style:'custom', custom: sbDraft.slice(), len: splashCfg().len}); }catch(e){ console.error(e); } }
+function sbSave(){
+  if(!sbDraft) { closeSheet(); return; }
+  if(!sbDraft.length){ toast('Add at least one piece'); return; }
+  state.splash = Object.assign({}, state.splash||{}, {style:'custom', custom: sbDraft.slice()});
+  sbDraft = null; sheetSwipeSave = null; saveState(); closeSheet(); render(); toast('Loading screen saved');
+}
+
+/* ---------- 3. Dashboard tiles editor: hold and drag ---------- */
+function dtReopen(){
+  const sc = document.querySelector('.dte-scroll'), sh = document.getElementById('sheet');
+  const k1 = sc ? sc.scrollTop : 0, k2 = sh ? sh.scrollTop : 0;
+  openDashTiles();
+  const s1 = document.querySelector('.dte-scroll'); if(s1) s1.scrollTop = k1;
+  const s2 = document.getElementById('sheet'); if(s2) s2.scrollTop = k2;
+}
+function dtPageKeys(){ const el = document.getElementById('page-dashboard'); return el ? Array.from(el.children).map(c=>c.dataset && c.dataset.drag).filter(Boolean) : []; }
+function dtPlace(key, before, lastVisible){
+  const full = dtPageKeys().filter(k=>k!==key);
+  if(!full.length) return;
+  let at = before ? full.indexOf(before) : -1;
+  if(at < 0){ const j = lastVisible ? full.indexOf(lastVisible) : -1; at = j > -1 ? j+1 : full.length; }
+  full.splice(at, 0, key);
+  uiSetOrder('dash', mergeOrder(uiOrder('dash'), full));
+}
+function dtDrop(o){
+  const before = o.order[o.index] || null, last = o.order[o.order.length-1] || null;
+  /* dragged out of the small Dashboard: take it off */
+  if(!o.zone){
+    if(o.from === 'dxgrid'){ state.dashTiles = dtTiles().filter(x=>x!==o.key); saveState(); render(); dtReopen(); toast(dtName(o.key)==o.key && DX_TILES[o.key] ? DX_TILES[o.key].name+' taken off' : 'Tile taken off'); return; }
+    if(o.from === 'dash'){ dtHide(o.key); return; }
+    return;
+  }
+  /* a data tile dropped among the other data tiles */
+  if(o.zone === 'dxgrid'){
+    const L = dtTiles().filter(x=>x!==o.key);
+    const at = before ? L.indexOf(before) : L.length; L.splice(at < 0 ? L.length : at, 0, o.key);
+    state.dashTiles = L; if(state.dashHidden) delete state.dashHidden['dx-grid'];
+    saveState(); render(); dtReopen(); return;
+  }
+  /* dropped somewhere on the small Dashboard */
+  let key = o.key;
+  if(o.type === 'tile'){
+    const L = dtTiles(); if(L.indexOf(o.key) < 0){ L.push(o.key); state.dashTiles = L; }
+    key = 'dx-grid';
+  }
+  if(state.dashHidden && state.dashHidden[key]) delete state.dashHidden[key];
+  saveState(); render();
+  if(key !== before) dtPlace(key, before === key ? null : before, last === key ? null : last);
+  saveState(); render(); dtReopen();
+  if(o.from !== 'dash' && o.from !== 'dxgrid') toast((o.type==='tile' && DX_TILES[o.key] ? DX_TILES[o.key].name : dtName(key))+' added');
+}
+(function(){
+  const _fill = dtFillPreview;
+  dtFillPreview = function(){
+    const r = _fill.apply(this, arguments);
+    try{
+      const box = document.getElementById('dteInner'); if(!box) return r;
+      Object.assign(box.dataset, {ldZone:'dash', ldAccept:'card tile', ldCb:'dtDrop'});
+      const sc = box.closest('.dte-scroll'); if(sc) sc.setAttribute('data-ld-clip','');
+      const fr = box.closest('.dte-frame'); if(fr) fr.setAttribute('data-swipe','');
+      box.querySelectorAll(':scope > .dte-card').forEach(w=>{
+        const x = w.querySelector('.dte-x'); const m = x && /dtHide\('([^']+)'\)/.exec(x.getAttribute('onclick')||''); if(!m) return;
+        const k = m[1];
+        w.setAttribute('data-ld', k); w.dataset.ldType = 'card'; w.dataset.ldLabel = dtName(k);
+        if(k === 'dx-grid'){
+          const g = w.querySelector('.dx-grid'); if(!g) return;
+          Object.assign(g.dataset, {ldZone:'dxgrid', ldAccept:'tile', ldCb:'dtDrop'}); g.setAttribute('data-ld-grid','');
+          const T = dtTiles();
+          Array.from(g.children).forEach((b, i)=>{ const tk = T[i]; if(!tk) return; b.setAttribute('data-ld', tk); b.dataset.ldType = 'tile'; b.dataset.ldLabel = (DX_TILES[tk].ic||'')+' '+DX_TILES[tk].name; });
+        }
+      });
+    }catch(e){ console.error('dte drag', e); }
+    return r;
+  };
+  const _o = openDashTiles;
+  openDashTiles = function(){
+    const r = _o.apply(this, arguments);
+    try{
+      const body = document.querySelector('.dte-sheet .sheet-body'); if(!body) return r;
+      const hint = body.querySelector('.dte-hint');
+      if(hint) hint.textContent = 'Hold and drag cards in the small Dashboard to move them, or drag one out (or tap ✕) to take it off. Hold anything under "Add to Dashboard" and drag it in to put it exactly where you want, or just tap it to add it.';
+      body.querySelectorAll('.row[onclick^="dtShow("], .row[onclick^="dtAdd("]').forEach(row=>{
+        const m = /^(dtShow|dtAdd)\('([^']+)'\)/.exec(row.getAttribute('onclick')||''); if(!m) return;
+        row.setAttribute('data-ld', m[2]); row.dataset.ldType = m[1]==='dtShow' ? 'card' : 'tile';
+        const t = row.querySelector('.row-title'); row.dataset.ldLabel = t ? t.textContent.trim() : m[2];
+        row.setAttribute('data-swipe','');
+        const plus = row.querySelector('.dte-add'); if(plus && !row.querySelector('.dte-tray-tag')) plus.insertAdjacentHTML('beforebegin', '<span class="dte-tray-tag">hold to drag</span>');
+      });
+    }catch(e){ console.error('dte tray', e); }
+    return r;
+  };
+})();
+</script>
 
 </body></html>
