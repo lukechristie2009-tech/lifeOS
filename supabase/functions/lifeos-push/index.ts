@@ -115,11 +115,13 @@ async function sendAll(subs: Any, n: Note) {
   }
   return { ok, fail };
 }
-/* iPhone sometimes holds a web push until the next one arrives. Sending the
-   same notification again (same tag, so it only shows once) pushes it through. */
+/* 7 Dec 2026: back to sending each notification once. It used to send a second
+   copy 10s later because iPhone sometimes held a push until the next one came,
+   but the double was annoying. Set DOUBLE_SEND = true to bring it back. */
+const DOUBLE_SEND = false;
 async function sendTwice(subs: Any, n: Note) {
   const r = await sendAll(subs, n);
-  if (r.ok) { await new Promise((res) => setTimeout(res, 10000)); await sendAll(subs, n); }
+  if (DOUBLE_SEND && r.ok) { await new Promise((res) => setTimeout(res, 10000)); await sendAll(subs, n); }
   return r;
 }
 
