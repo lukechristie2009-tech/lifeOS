@@ -6,7 +6,8 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'LifeOS', {
+  // an empty title is allowed on purpose (the daily quote has no heading)
+  e.waitUntil(self.registration.showNotification(typeof d.title === 'string' ? d.title : 'LifeOS', {
     body: d.body || '',
     tag: d.tag || undefined,
     icon: '/icon-180.png',

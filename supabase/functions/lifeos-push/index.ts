@@ -10,6 +10,7 @@
 //   focus     16:00  Life / Ecom focus ends in 2 days, tomorrow, or today     -> Focus
 //   missed    (off by default) a routine task still unticked N min after its time
 //   rem       (off by default) reminders that have a time ping at that time
+//   quote     08:00  the quote of the day, on its own: no heading, just the quote -> Dashboard
 // Custom notifications (state.notifs): normal, or SOS that repeats every N min
 // for H hours until marked done. A device in pushSubs with off:true gets nothing.
 // 25 Nov: every notification is editable by holding it in the app:
@@ -58,10 +59,10 @@ const addDays = (ds: string, n: number) => {
   const d = new Date(ds + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10);
 };
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
-const clean = (t: unknown) => String(t || "").replace(/\p{Extended_Pictographic}|️|‍/gu, "").replace(/\s+/g, " ").trim();
+const clean = (t: unknown) => String(t || "").replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, "").replace(/\s+/g, " ").trim();
 const kg = (n: number) => (Math.round(n * 100) / 100).toString();
 
-const KEY_OF: Record<string, string> = { m: "morning", g: "gym", t: "tick", e: "evening", f: "focus", u: "missed", r: "rem" };
+const KEY_OF: Record<string, string> = { m: "morning", g: "gym", t: "tick", e: "evening", f: "focus", u: "missed", r: "rem", q: "quote" };
 function withApps(go: string, apps: unknown) {
   const a = Array.isArray(apps) ? apps.filter((x) => typeof x === "string" && x).slice(0, 6) : [];
   return a.length ? `${go}~${a.join(",")}` : go;
@@ -229,6 +230,16 @@ async function morningNote(userId: string, ctx: Any, now: Any): Promise<Note> {
   return { id: "m:morning", title: "☀️ Morning briefing", body: lines.join("\n"), go: "briefing", v };
 }
 
+/* the quote of the day on its own: no heading (iPhone already shows "LifeOS"
+   small at the top), just the words. Same pick as the Dashboard's quote
+   (day of the month), so the notification and the app agree. */
+function quoteNote(ctx: Any, now: Any): Note | null {
+  const L = (ctx.quotes || []).map((q: unknown) => String(q || "").trim()).filter(Boolean);
+  if (!L.length) return null;
+  const q = L[Number(now.date.slice(8)) % L.length];
+  return { id: "q:quote", title: "", body: q, go: "briefing", v: { day: DAYS[now.dow] || "", quote: q } };
+}
+
 const PUSH_LINES = ["No easy sets.", "Leave nothing in the tank.", "The last rep is the one that counts.", "Earn the bulk.", "Progressive overload or it didn't happen.", "Every set to failure, clean form.", "Beat last week's you."];
 
 async function gymNote(userId: string, ctx: Any, now: Any): Promise<Note | null> {
@@ -337,6 +348,7 @@ Deno.serve(async (req) => {
           v: { day: DAYS[now.dow] || "", kind: "Life", name: "Sample Focus", when: "ends tomorrow" } };
         else if (k === "missed") n = { id: "u:x", title: "⏰ Not ticked yet", body: "Sample: a routine task was due 30 min ago. Done it? Tick it off.", go: "tickoff",
           v: { day: DAYS[now.dow] || "", late: "Sample: a routine task was due 30 min ago. Done it? Tick it off.", tasks: "Sample task", after: "30" } };
+        else if (k === "quote") n = quoteNote(ctx, now) || { id: "q:quote", title: "", body: "Win the morning, win the day.", go: "briefing", v: { day: DAYS[now.dow] || "", quote: "Win the morning, win the day." } };
         else if (k === "rem") n = { id: "r:x", title: "🔔 Reminder", body: "Sample reminder", go: "reminders", v: { day: DAYS[now.dow] || "", title: "Sample reminder", notes: "" } };
         n = over(n, ucfg);
       }
@@ -429,6 +441,7 @@ Deno.serve(async (req) => {
           }
         }
       }
+      if (on("quote") && due(c.quoteTime || "08:00")) { const n = quoteNote(ctx, now); if (n) out.push(n); }
       if (on("focus") && due(c.focusTime || "16:00")) out.push(...focusNotes(ctx, now));
       if (c.rem) for (const x of ctx.rems) if (x.time && due(x.time)) out.push({ id: "r:" + x.id, title: "🔔 " + clean(x.title), body: clean(x.notes || "Reminder"), go: "reminders", v: { day: DAYS[now.dow] || "", title: clean(x.title), notes: clean(x.notes || "") } });
 

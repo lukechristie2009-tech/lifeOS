@@ -19667,6 +19667,7 @@ function pnCfg(){
     tick: c.tick!==false, tick1: c.tick1||'07:45', tick2: c.tick2||'17:30',
     evening: c.evening!==false, eveningTime: c.eveningTime||'20:00',
     focus: c.focus!==false,
+    quote: c.quote!==false, quoteTime: c.quoteTime||'08:00',
     missed: !!c.missed, missedAfter: Number(c.missedAfter)||30,
     rem: !!c.rem
   };
@@ -19684,6 +19685,8 @@ function pnBuiltInHtml(){
     + (c.tick ? time('Morning', 'tick1', c.tick1) + time('Afternoon', 'tick2', c.tick2) : '')
     + tog('evening', '🌙 Daily review + tick off', 'Tick off what\'s left, then rate your day')
     + (c.evening ? time('Time', 'eveningTime', c.eveningTime) : '')
+    + tog('quote', '💬 Daily quote', 'Just the quote of the day, no heading. Stays on your Lock Screen till you clear it')
+    + (c.quote ? time('Time', 'quoteTime', c.quoteTime) : '')
     + tog('focus', '🎯 Focus ending', '4pm, 2 days and 1 day before a Life or Ecom Focus ends');
 }
 function pnStylesHtml(){
@@ -20479,6 +20482,7 @@ const PN_KEYS = {
   evening:{name:'🌙 Daily review + tick off', title:'🌙 Tick off + daily review', auto:'What\'s still to tick, then a nudge to write your review', go:'tickoff', goAuto:'Tick off, or the daily review once everything\'s ticked'},
   focus:{name:'🎯 Focus ending', title:'🎯 Life Focus ends tomorrow', auto:'Which Focus is ending and a nudge to set up the next one', go:'life', goAuto:'The Focus that\'s ending'},
   missed:{name:'⏰ Missed routine task', title:'⏰ Not ticked yet', auto:'Which routine task is late', go:'tickoff'},
+  quote:{name:'💬 Daily quote', title:'(no heading)', auto:'The quote of the day on its own', go:'briefing'},
   rem:{name:'🔔 Reminders with a time', title:'🔔 (the reminder\'s name)', auto:'The reminder\'s notes', go:'reminders'}
 };
 const PN_GO = [['briefing','🏠 Dashboard'],['tickoff','✅ Tick off'],['review','📝 Daily review'],['workout','🏋️ Workout'],['life','🎯 Life Focus'],['ecom','🛍️ Ecom Focus'],['reminders','🔔 Reminders'],['activities','🧩 Activities'],['timeline','📈 Timeline'],['app','📲 Straight to an app']];
@@ -20511,6 +20515,8 @@ pnBuiltInHtml = function(){
     + (c.tick ? time('Morning', 'tick1', c.tick1) + time('Afternoon', 'tick2', c.tick2) : '')
     + tog('evening', '🌙 Daily review + tick off', 'Tick off what\'s left, then rate your day')
     + (c.evening ? time('Time', 'eveningTime', c.eveningTime) : '')
+    + tog('quote', '💬 Daily quote', 'Just the quote of the day, no heading. Stays on your Lock Screen till you clear it')
+    + (c.quote ? time('Time', 'quoteTime', c.quoteTime) : '')
     + tog('focus', '🎯 Focus ending', '4pm, 2 days and 1 day before a Life or Ecom Focus ends');
 };
 pnStylesHtml = function(){
@@ -20568,6 +20574,7 @@ let pnEd = null;
    them in with today's real numbers when it sends. */
 const PN_DAY = ['day','Weekday','Wednesday'];
 const PN_VARS = {
+  quote:{title:'', text:'{quote}', vars:[['quote','Quote','Win the morning, win the day.'], PN_DAY]},
   morning:{title:'☀️ Morning briefing', text:'{streak}\n{workout}\n{quote}', vars:[
     ['streak','Streak line','🔥 70-day streak. Don\'t stop now.'], ['days','Streak days','70'],
     ['workout','Workout + targets','🏋️ Push: Bench 82.5kg × 6, Incline 30kg × 7'], ['split','Today\'s split','Push'],
