@@ -19660,7 +19660,29 @@ function pnDelaySet(v){
 function pnDelayName(v){ const d = PN_DELAYS.find(x=>x[0]===v); return d ? d[1] : 'Now'; }
 function pnDelayHtml(){
   const cur = pnDelayGet();
-  return `<div class="row pn-sub"><div class="row-text"><div class="row-sub">Send it</div></div><div class="pn-seg pn-delay-row" style="flex-wrap:wrap;justify-content:flex-end">${PN_DELAYS.map(([v,l])=>`<button type="button" data-d="${v}" class="chip ${cur===v?'active':''}" onclick="event.stopPropagation();pnDelaySet(${v})">${v?'In '+l:l}</button>`).join('')}</div></div>`;
+  return `<div class="pn-delay"><div class="pn-delay-lbl">Send it</div><div class="pn-delay-row">${PN_DELAYS.map(([v,l])=>`<button type="button" data-d="${v}" class="chip ${cur===v?'active':''}" onclick="event.stopPropagation();pnDelaySet(${v})">${v?'In '+l:l}</button>`).join('')}</div></div>`;
+}
+/* Send a test: pick the notification, pick when, tap to send */
+function pnTestPick(){
+  const order = ['quote','morning','gym','tick','evening','focus','missed','rem'];
+  const row = (fn, title, sub)=>`<div class="row" style="cursor:pointer" onclick="${fn}"><div class="row-text"><div class="row-title">${title}</div>${sub ? `<div class="row-sub">${sub}</div>` : ''}</div><div class="chevron">›</div></div>`;
+  const built = order.filter(k=>PN_KEYS[k]).map(k=>row(`pnTestGo('${k}')`, escapeHtml(PN_KEYS[k].name), escapeHtml(PN_KEYS[k].auto))).join('');
+  const L = pnList().filter(n=>n && n.id);
+  const custom = L.map(n=>row(`pnTestGo('custom','${n.id}')`, escapeHtml((n.kind==='sos'?'🚨 ':'')+(n.title || n.text || '(no message)')), n.title && n.text ? escapeHtml(n.text) : '')).join('');
+  openSheet(`<div class="sheet-header"><button class="sheet-btn" onclick="closeSheet()">Close</button><h2>Send a test</h2><span></span></div>
+    <div class="sheet-body">
+      ${pnDelayHtml()}
+      <div class="section-label">Daily notifications</div><div class="card">${built}</div>
+      ${custom ? `<div class="section-label">Custom notifications</div><div class="card">${custom}</div>` : ''}
+      <p class="pn-ed-hint" style="margin:4px 16px 20px">Goes to every device that's switched on in Devices. Your edits to a notification are included.</p>
+    </div>`);
+}
+function pnTestGo(key, id){
+  try{ closeSheet(); }catch(e){}
+  if(key==='custom'){
+    const n = pnList().find(x=>x && x.id===id); if(!n){ toast('Notification not found'); return; }
+    pnSendTest({test:'custom', note:{id:n.id, kind:n.kind, title:String(n.title||'').trim(), text:String(n.text||'').trim(), go:n.go||'', apps:n.apps||[]}});
+  } else pnSendTest({test:key});
 }
 function pnTestToast(r, j){
   if(!r.ok){ toast(j.error || 'Test failed'); return; }
@@ -19790,7 +19812,7 @@ function pnSettingsHtml(){
   const L = pnList(), nDev = Object.keys(pnSubs()).length, nSent = L.filter(pnIsSent).length;
   return `<div class="section-label">Devices</div><div class="card">
       ${pnDevicesHtml()}
-      ${nDev ? `<div class="row" style="cursor:pointer" onclick="pnTest('morning', pnDelayGet())"><div class="row-text"><div class="row-title">Send a test</div><div class="row-sub">Sends today's morning briefing to every device that's on${pnDelayGet() ? ', in '+pnDelayName(pnDelayGet()) : ''}. Hold any notification below to test that one</div></div><div class="chevron">›</div></div>${pnDelayHtml()}` : ''}
+      ${nDev ? `<div class="row" style="cursor:pointer" onclick="pnTestPick()"><div class="row-text"><div class="row-title">Send a test</div><div class="row-sub">Pick which notification, and send it now or in a minute or two</div></div><div class="chevron">›</div></div>` : ''}
     </div>
     <div class="section-label">Daily notifications</div><div class="card">${pnBuiltInHtml()}</div>
     <div class="section-label">Notification styles</div><div class="card">${pnStylesHtml()}</div>
@@ -20019,6 +20041,10 @@ loadState().then(()=>{
 .pn-ta2{resize:none;min-height:44px;font-size:15px;}
 .pn-row .row-sub br+*{display:inline;}
 .pn-seg{display:flex;gap:6px;}
+.pn-delay{margin:6px 0 14px}
+.pn-delay-lbl{font-size:13px;color:var(--text-3,rgba(255,255,255,.5));margin:0 4px 8px;white-space:nowrap}
+.pn-delay-row{display:flex;flex-wrap:wrap;gap:8px}
+.pn-delay-row .chip{white-space:nowrap}
 .pn-del{flex:none;width:30px;height:30px;margin-left:10px;border-radius:50%;border:0;background:var(--fill);color:var(--text-2);font-size:19px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;}
 .pn-del:active{transform:scale(.9);}
 .pn-sent .row-title,.pn-sent .row-sub{opacity:.55;}
@@ -20570,7 +20596,7 @@ pnSettingsHtml = function(){
   const L = pnList(), nDev = Object.keys(pnSubs()).length, nSent = L.filter(pnIsSent).length;
   return `<div class="section-label">Devices</div><div class="card">
       ${pnDevicesHtml()}
-      ${nDev ? `<div class="row" style="cursor:pointer" onclick="pnTest('morning', pnDelayGet())"><div class="row-text"><div class="row-title">Send a test</div><div class="row-sub">Sends today's morning briefing to every device that's on${pnDelayGet() ? ', in '+pnDelayName(pnDelayGet()) : ''}. Hold any notification below to test that one</div></div><div class="chevron">›</div></div>${pnDelayHtml()}` : ''}
+      ${nDev ? `<div class="row" style="cursor:pointer" onclick="pnTestPick()"><div class="row-text"><div class="row-title">Send a test</div><div class="row-sub">Pick which notification, and send it now or in a minute or two</div></div><div class="chevron">›</div></div>` : ''}
     </div>
     <div class="section-label">Daily notifications</div><div class="card">${pnBuiltInHtml()}</div>
     <p class="pn-ed-hint" style="margin:-4px 16px 14px">Hold any notification to change what it says, where it takes you and which apps come with it.</p>
