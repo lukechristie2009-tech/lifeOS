@@ -3251,6 +3251,7 @@ html.di-on #diHalo{display:block;}
 #bootSplash.st-minimal .bs-name{font-size:30px}
 /* shared footer and exit */
 #bootSplash .bs-bar{position:absolute;left:50%;bottom:calc(46px + env(safe-area-inset-bottom,0px));width:120px;height:2px;margin-left:-60px;border-radius:2px;background:color-mix(in srgb,var(--text,#fff) 10%,transparent);overflow:hidden}
+#bootSplash .bs-bar{display:none} /* 7 Dec 2026: progress line removed */
 #bootSplash .bs-bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:2px;background:var(--accent,#fff);transition:width .5s cubic-bezier(.4,0,.2,1)}
 #bootSplash .bs-skip{position:absolute;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom,0px));text-align:center;font-size:11px;color:var(--text-3,rgba(255,255,255,.4));letter-spacing:.04em;opacity:0;animation:bsFade .6s 2s forwards}
 #bootSplash.out{animation:bsOut .65s cubic-bezier(.4,0,.2,1) .15s forwards;pointer-events:none}
