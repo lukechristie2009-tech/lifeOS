@@ -230,14 +230,15 @@ async function morningNote(userId: string, ctx: Any, now: Any): Promise<Note> {
   return { id: "m:morning", title: "☀️ Morning briefing", body: lines.join("\n"), go: "briefing", v };
 }
 
-/* the quote of the day on its own: no heading (iPhone already shows "LifeOS"
-   small at the top), just the words. Same pick as the Dashboard's quote
-   (day of the month), so the notification and the app agree. */
-function quoteNote(ctx: Any, now: Any): Note | null {
+/* the quote on its own. The quote IS the heading and there's no message:
+   an empty heading makes iPhone fill in "LifeOS" again. Either a fixed quote
+   (pushCfg.quoteFixed) every day, or the Dashboard's quote of the day. */
+function quoteNote(ctx: Any, now: Any, c: Any = {}): Note | null {
+  const fixed = String(c?.quoteFixed || "").trim();
   const L = (ctx.quotes || []).map((q: unknown) => String(q || "").trim()).filter(Boolean);
-  if (!L.length) return null;
-  const q = L[Number(now.date.slice(8)) % L.length];
-  return { id: "q:quote", title: "", body: q, go: "briefing", v: { day: DAYS[now.dow] || "", quote: q } };
+  const q = fixed || (L.length ? L[Number(now.date.slice(8)) % L.length] : "");
+  if (!q) return null;
+  return { id: "q:quote", title: q, body: "", go: "briefing", v: { day: DAYS[now.dow] || "", quote: q } };
 }
 
 const PUSH_LINES = ["No easy sets.", "Leave nothing in the tank.", "The last rep is the one that counts.", "Earn the bulk.", "Progressive overload or it didn't happen.", "Every set to failure, clean form.", "Beat last week's you."];
@@ -348,7 +349,7 @@ Deno.serve(async (req) => {
           v: { day: DAYS[now.dow] || "", kind: "Life", name: "Sample Focus", when: "ends tomorrow" } };
         else if (k === "missed") n = { id: "u:x", title: "⏰ Not ticked yet", body: "Sample: a routine task was due 30 min ago. Done it? Tick it off.", go: "tickoff",
           v: { day: DAYS[now.dow] || "", late: "Sample: a routine task was due 30 min ago. Done it? Tick it off.", tasks: "Sample task", after: "30" } };
-        else if (k === "quote") n = quoteNote(ctx, now) || { id: "q:quote", title: "", body: "Win the morning, win the day.", go: "briefing", v: { day: DAYS[now.dow] || "", quote: "Win the morning, win the day." } };
+        else if (k === "quote") n = quoteNote(ctx, now, ucfg) || { id: "q:quote", title: "Win the morning, win the day.", body: "", go: "briefing", v: { day: DAYS[now.dow] || "", quote: "Win the morning, win the day." } };
         else if (k === "rem") n = { id: "r:x", title: "🔔 Reminder", body: "Sample reminder", go: "reminders", v: { day: DAYS[now.dow] || "", title: "Sample reminder", notes: "" } };
         n = over(n, ucfg);
       }
@@ -441,7 +442,7 @@ Deno.serve(async (req) => {
           }
         }
       }
-      if (on("quote") && due(c.quoteTime || "08:00")) { const n = quoteNote(ctx, now); if (n) out.push(n); }
+      if (on("quote") && due(c.quoteTime || "08:00")) { const n = quoteNote(ctx, now, c); if (n) out.push(n); }
       if (on("focus") && due(c.focusTime || "16:00")) out.push(...focusNotes(ctx, now));
       if (c.rem) for (const x of ctx.rems) if (x.time && due(x.time)) out.push({ id: "r:" + x.id, title: "🔔 " + clean(x.title), body: clean(x.notes || "Reminder"), go: "reminders", v: { day: DAYS[now.dow] || "", title: clean(x.title), notes: clean(x.notes || "") } });
 
