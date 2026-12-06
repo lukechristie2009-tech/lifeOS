@@ -19646,15 +19646,37 @@ function pnDevRemove(id){
   const m = Object.assign({}, pnSubs()); delete m[id]; state.pushSubs = m;
   saveState(); render(); toast((s.label||'Device')+' removed. Turn it back on from that device');
 }
-async function pnTest(kind){
+/* 7 Dec 2026: tests can be sent now or in 30 s / 1 / 2 / 5 min (this device remembers the choice).
+   The server does the waiting, so you can lock your phone straight away. */
+const PN_DELAYS = [[0,'Now'],[30,'30 s'],[60,'1 min'],[120,'2 min'],[300,'5 min']];
+function pnDelayGet(){ try{ const v = Number(localStorage.getItem('lifeos-pn-delay')); return PN_DELAYS.some(d=>d[0]===v) ? v : 0; }catch(e){ return 0; } }
+function pnDelaySet(v){
+  try{ localStorage.setItem('lifeos-pn-delay', String(v)); }catch(e){}
+  // update in place too, so it works inside open sheets
+  document.querySelectorAll('.pn-delay-row .chip').forEach(b=>b.classList.toggle('active', Number(b.dataset.d)===v));
+  document.querySelectorAll('[data-pn-test]').forEach(b=>{ b.textContent = b.dataset.pnTest + (v ? ' in '+pnDelayName(v) : (b.dataset.pnNow||'')); });
+  if(!document.querySelector('.sheet.open, .sheet-backdrop.open')) { try{ render(); }catch(e){} }
+}
+function pnDelayName(v){ const d = PN_DELAYS.find(x=>x[0]===v); return d ? d[1] : 'Now'; }
+function pnDelayHtml(){
+  const cur = pnDelayGet();
+  return `<div class="row pn-sub"><div class="row-text"><div class="row-sub">Send it</div></div><div class="pn-seg pn-delay-row" style="flex-wrap:wrap;justify-content:flex-end">${PN_DELAYS.map(([v,l])=>`<button type="button" data-d="${v}" class="chip ${cur===v?'active':''}" onclick="event.stopPropagation();pnDelaySet(${v})">${v?'In '+l:l}</button>`).join('')}</div></div>`;
+}
+function pnTestToast(r, j){
+  if(!r.ok){ toast(j.error || 'Test failed'); return; }
+  if(!j.ok){ toast('No device took it. Turn notifications off and on again'); return; }
+  const to = j.ok+' device'+(j.ok===1?'':'s');
+  toast(j.scheduled ? 'Test coming in '+pnDelayName(j.scheduled)+' to '+to+'. You can lock your phone' : 'Sent to '+to);
+}
+async function pnTest(kind, delay){
   try{
     const t = window.LifeSync && await LifeSync.token(); if(!t){ toast('Sign in to sync first'); return; }
     try{ LifeSync.syncNow && LifeSync.syncNow(); }catch(e){}
     toast('Sending…');
     await new Promise(r=>setTimeout(r, 2500));
-    const r = await fetch(PN_FN, {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+t}, body: JSON.stringify({test: kind || 'morning'})});
+    const r = await fetch(PN_FN, {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+t}, body: JSON.stringify({test: kind || 'morning', delay: Number(delay)||0})});
     const j = await r.json().catch(()=>({}));
-    toast(r.ok ? (j.ok ? 'Sent to '+j.ok+' device'+(j.ok===1?'':'s') : 'No device took it. Turn notifications off and on again') : (j.error || 'Test failed'));
+    pnTestToast(r, j);
   }catch(e){ toast('Test failed: '+(e && e.message || e)); }
 }
 function uiAlertSafe(msg){ try{ if(typeof uiConfirm==='function'){ uiConfirm(msg, {title:'Notifications', ok:'OK'}); return; } }catch(e){} alert(msg); }
@@ -19768,7 +19790,7 @@ function pnSettingsHtml(){
   const L = pnList(), nDev = Object.keys(pnSubs()).length, nSent = L.filter(pnIsSent).length;
   return `<div class="section-label">Devices</div><div class="card">
       ${pnDevicesHtml()}
-      ${nDev ? `<div class="row" style="cursor:pointer" onclick="pnTest('morning')"><div class="row-text"><div class="row-title">Send a test</div><div class="row-sub">Sends today's morning briefing to every device that's on</div></div><div class="chevron">›</div></div>` : ''}
+      ${nDev ? `<div class="row" style="cursor:pointer" onclick="pnTest('morning', pnDelayGet())"><div class="row-text"><div class="row-title">Send a test</div><div class="row-sub">Sends today's morning briefing to every device that's on${pnDelayGet() ? ', in '+pnDelayName(pnDelayGet()) : ''}. Hold any notification below to test that one</div></div><div class="chevron">›</div></div>${pnDelayHtml()}` : ''}
     </div>
     <div class="section-label">Daily notifications</div><div class="card">${pnBuiltInHtml()}</div>
     <div class="section-label">Notification styles</div><div class="card">${pnStylesHtml()}</div>
@@ -20548,7 +20570,7 @@ pnSettingsHtml = function(){
   const L = pnList(), nDev = Object.keys(pnSubs()).length, nSent = L.filter(pnIsSent).length;
   return `<div class="section-label">Devices</div><div class="card">
       ${pnDevicesHtml()}
-      ${nDev ? `<div class="row" style="cursor:pointer" onclick="pnTest('morning')"><div class="row-text"><div class="row-title">Send a test</div><div class="row-sub">Sends today's morning briefing to every device that's on</div></div><div class="chevron">›</div></div>` : ''}
+      ${nDev ? `<div class="row" style="cursor:pointer" onclick="pnTest('morning', pnDelayGet())"><div class="row-text"><div class="row-title">Send a test</div><div class="row-sub">Sends today's morning briefing to every device that's on${pnDelayGet() ? ', in '+pnDelayName(pnDelayGet()) : ''}. Hold any notification below to test that one</div></div><div class="chevron">›</div></div>${pnDelayHtml()}` : ''}
     </div>
     <div class="section-label">Daily notifications</div><div class="card">${pnBuiltInHtml()}</div>
     <p class="pn-ed-hint" style="margin:-4px 16px 14px">Hold any notification to change what it says, where it takes you and which apps come with it.</p>
@@ -20697,7 +20719,7 @@ function pnEdSheet(){
       </div>
       ${pnPickHtml(d, 'pnEdPick', {autoLabel: K.goAuto || pnGoName(K.go)})}
       <div class="pn-ed-btns">
-        ${Object.keys(pnSubs()).length ? `<button type="button" class="btn-secondary" style="width:100%" onclick="pnEdTest()">Send a test with these changes</button>` : ''}
+        ${Object.keys(pnSubs()).length ? `<button type="button" class="btn-secondary" style="width:100%" data-pn-test="Send a test with these changes" onclick="pnEdTest()">Send a test with these changes${pnDelayGet() ? ' in '+pnDelayName(pnDelayGet()) : ''}</button>${pnDelayHtml()}` : ''}
         ${ed ? `<button type="button" class="btn-danger" style="width:100%" onclick="pnEdReset()">Reset to default</button>` : ''}
       </div>
     </div>`);
@@ -20732,9 +20754,9 @@ async function pnSendTest(payload){
     const t = window.LifeSync && await LifeSync.token(); if(!t){ toast('Sign in to sync first'); return; }
     try{ LifeSync.syncNow && LifeSync.syncNow(); }catch(e){}
     toast('Sending…');
-    const r = await fetch(PN_FN, {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+t}, body: JSON.stringify(payload)});
+    const r = await fetch(PN_FN, {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+t}, body: JSON.stringify(Object.assign({delay: pnDelayGet()}, payload))});
     const j = await r.json().catch(()=>({}));
-    toast(r.ok ? (j.ok ? 'Sent to '+j.ok+' device'+(j.ok===1?'':'s') : 'No device took it. Turn notifications off and on again') : (j.error || 'Test failed'));
+    pnTestToast(r, j);
   }catch(e){ toast('Test failed: '+(e && e.message || e)); }
 }
 function pnEdTest(){
@@ -20754,7 +20776,7 @@ function pnCuPick(k, v){ pnKeep(); pnPickApply(pnDraft, k, v); const b = documen
       const body = document.querySelector('#sheet .sheet-body'); if(!body || !pnDraft) return r;
       const del = body.querySelector('.btn-danger');
       const extra = pnPickHtml(pnDraft, 'pnCuPick', {sos: pnDraft.kind==='sos'})
-        + (Object.keys(pnSubs()).length ? `<button type="button" class="btn-secondary" style="width:100%;margin-top:18px" onclick="pnCuTest()">Send a test now</button>` : '');
+        + (Object.keys(pnSubs()).length ? `<button type="button" class="btn-secondary" style="width:100%;margin-top:18px" data-pn-test="Send a test" data-pn-now=" now" onclick="pnCuTest()">Send a test ${pnDelayGet() ? 'in '+pnDelayName(pnDelayGet()) : 'now'}</button>${pnDelayHtml()}` : '');
       if(del) del.insertAdjacentHTML('beforebegin', extra); else body.insertAdjacentHTML('beforeend', extra);
     }catch(e){ console.error('pn pick', e); }
     return r;

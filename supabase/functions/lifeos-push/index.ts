@@ -125,6 +125,41 @@ async function sendTwice(subs: Any, n: Note) {
   return r;
 }
 
+/* Delayed tests (7 Dec 2026): the app can ask for a test in 30 s, 1, 2 or 5 min.
+   Up to 2 min: the request itself waits in the background (EdgeRuntime.waitUntil).
+   Longer: saved in lifeos_push_sched; the every-minute cron run picks it up
+   when it's under a minute away, waits out the rest and sends it. */
+// deno-lint-ignore no-explicit-any
+declare const EdgeRuntime: any;
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, Math.max(0, ms)));
+function later(p: Promise<unknown>) {
+  try { EdgeRuntime.waitUntil(p); } catch (_) { p.catch(() => {}); }
+}
+function liveCount(subs: Any) {
+  return Object.values(subs || {}).filter((x: Any) => x && x.endpoint && !x.off).length;
+}
+async function deliver(userId: string, subs: Any, n: Note, delay: number) {
+  const d = Math.min(300, Math.max(0, Math.round(Number(delay) || 0)));
+  if (!d) return await sendTwice(subs, n);
+  if (d <= 120) later(sleep(d * 1000).then(() => sendTwice(subs, n)));
+  else {
+    const { error } = await sb.from("lifeos_push_sched").insert({ user_id: userId, send_at: new Date(Date.now() + d * 1000).toISOString(), note: n });
+    if (error) throw error;
+  }
+  return { ok: liveCount(subs), fail: 0, scheduled: d };
+}
+/* cron: send scheduled tests that are due within the next minute */
+async function runScheduled() {
+  const soon = new Date(Date.now() + 60000).toISOString();
+  const { data } = await sb.from("lifeos_push_sched").select("id,user_id,send_at,note").eq("done", false).lte("send_at", soon);
+  for (const row of (data || []) as Any[]) {
+    const { data: claimed } = await sb.from("lifeos_push_sched").update({ done: true }).eq("id", row.id).eq("done", false).select("id");
+    if (!claimed || !claimed.length) continue; // another run took it
+    const subs = (await rows(row.user_id, (q) => q.eq("key", "pushSubs")))[0]?.value?.v || {};
+    later(sleep(Date.parse(row.send_at) - Date.now()).then(() => sendTwice(subs, row.note as Note)));
+  }
+}
+
 /* Everything about a user's day, loaded once per run */
 async function loadDay(userId: string, date: string) {
   const r = await rows(userId, (q) => q.or(
@@ -333,7 +368,7 @@ Deno.serve(async (req) => {
         const x = body.note;
         n = { id: "n:x", title: String(x.title || (x.kind === "sos" ? "🚨 SOS" : "LifeOS")), body: String(x.text || "") + (x.kind === "sos" ? " Tap when it's done." : ""),
           go: withApps(x.kind === "sos" && x.id ? "sos:" + x.id : String(x.go || "briefing"), x.apps) };
-        return json(await sendTwice(subs, { ...n, id: "n:test" }));
+        return json(await deliver(u.user.id, subs, { ...n, id: "n:test" }, body.delay));
       }
       const cfgRows = await rows(u.user.id, (q) => q.eq("key", "pushCfg"));
       const ucfg: Any = { ...(cfgRows[0]?.value?.v || {}) };
@@ -355,7 +390,7 @@ Deno.serve(async (req) => {
         else if (k === "rem") n = { id: "r:x", title: "🔔 Reminder", body: "Sample reminder", go: "reminders", v: { day: DAYS[now.dow] || "", title: "Sample reminder", notes: "" } };
         n = over(n, ucfg);
       }
-      return json(await sendTwice(subs, { ...n, id: n.id + ":test" }));
+      return json(await deliver(u.user.id, subs, { ...n, id: n.id + ":test" }, body.delay));
     }
 
     // ---- scheduled run ----
@@ -380,6 +415,8 @@ Deno.serve(async (req) => {
         tick: tickNote(ctx, now, "1"), evening: eveningNote(ctx, now), focus: focusNotes(ctx, now),
       });
     }
+
+    try { await runScheduled(); } catch (e) { console.error("scheduled tests", e); }
 
     const base = await rows(null, (q) => q.in("key", ["notifs", "pushSubs", "pushCfg"]));
     const users = new Map<string, Any>();
