@@ -368,7 +368,10 @@ Deno.serve(async (req) => {
       if (body.dow != null) now.dow = Number(body.dow);
       if (body.send) {
         const subRows = await rows(String(body.user), (q) => q.eq("key", "pushSubs"));
-        const n = body.send === "gym" ? await gymNote(String(body.user), ctx, now) : await morningNote(String(body.user), ctx, now);
+        const ucfg = (await rows(String(body.user), (q) => q.eq("key", "pushCfg")))[0]?.value?.v || {};
+        const n = body.send === "gym" ? await gymNote(String(body.user), ctx, now)
+          : body.send === "quote" ? quoteNote(ctx, now, ucfg)
+          : await morningNote(String(body.user), ctx, now);
         if (!n) return json({ error: "nothing to send" }, 400);
         return json(await sendTwice(subRows[0]?.value?.v || {}, { ...n, id: n.id + ":test" }));
       }
