@@ -17150,7 +17150,7 @@ function ciSetLog(i, key, val, redraw, tick){
 /* ---------- 2. Workout ---------- */
 const WK_ORDER = [1,2,3,4,5,6,0];
 const WK_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-let wkTab = 'train', wkProgKey = null, wkProgSplit = null, wkRest = null, wkAudio = null, wkPlanEdit = null, wkGoalEdit = null, wkTrainedCache = null;
+let wkTab = 'train', wkProgKey = null, wkProgSplit = null, wkProgIdx = -1, wkRest = null, wkAudio = null, wkPlanEdit = null, wkGoalEdit = null, wkTrainedCache = null;
 
 function wkKey(n){ return String(n||'').toLowerCase().replace(/\(.*?\)/g,' ').replace(/[^a-z0-9]+/g,' ').trim(); }
 function wkSlug(n){ return wkKey(n).replace(/ /g,'_').slice(0,40) || uid(); }
@@ -18397,7 +18397,7 @@ function wkProgGroups(){
   const item = (k, name)=> lm.get(k) || {k, name, n:0, last:''};
   const fromPlans = (plans, used)=> plans.map(p=>{
     const items = [];
-    (p.ex||[]).forEach(e=>{ if(e.kind==='cardio') return; const k = wkKey(e.name); if(used.has(k)) return; used.add(k); items.push(item(k, e.name)); });
+    (p.ex||[]).forEach(e=>{ if(e.kind==='cardio') return; const k = wkKey(e.name); if(items.some(o=>o.k===k)) return; used.add(k); items.push(item(k, e.name)); });
     return {name:p.name, items};
   }).filter(g=>g.items.length);
   if(sel!=='all'){ const sp = wkProgSplitList().find(x=>x.id===sel); return fromPlans(sp.plans, new Set()); }
@@ -18407,7 +18407,8 @@ function wkProgGroups(){
   return groups;
 }
 function wkProgKeys(){ return wkProgGroups().reduce((a,g)=>a.concat(g.items), []); }
-function wkSetProgSplit(id){ wkProgSplit = id; const ks = wkProgKeys(); if(ks.length && !ks.some(k=>k.k===wkProgKey)) wkProgKey = (ks.find(k=>k.n) || ks[0]).k; }
+function wkSetProgSplit(id){ wkProgSplit = id; wkProgIdx = -1; const ks = wkProgKeys(); if(ks.length && !ks.some(k=>k.k===wkProgKey)) wkProgKey = (ks.find(k=>k.n) || ks[0]).k; }
+function wkProgGo(i){ const ks = wkProgKeys(); if(!ks.length) return; i = (i+ks.length)%ks.length; wkProgIdx = i; wkProgKey = ks[i].k; renderWorkout(); }
 function wkProgChipsHtml(inSheet){
   const sel = wkProgSel(), L = wkProgSplitList();
   const short = n=>String(n||'').replace(/\s*\(.*?\)\s*/g,' ').trim() || n;
@@ -18418,13 +18419,14 @@ function wkProgressHtml(){
   const keys = wkProgKeys();
   if(!keys.length) return `${wkProgChipsHtml(false)}<div class="wk-card"><div class="wk-h">Nothing here yet</div><div class="wk-sub">This split has no lifts to track. Pick another split above.</div></div>${wkWeeklyHtml()}${wkBodyCardHtml(false)}`;
   if(!wkProgKey || !keys.some(k=>k.k===wkProgKey)) wkProgKey = (keys.find(k=>k.n) || keys[0]).k;
-  const cur = keys.find(k=>k.k===wkProgKey), H = wkHist(wkProgKey), R = wkRecords(wkProgKey);
-  const day = (wkProgGroups().find(g=>g.items.some(o=>o.k===wkProgKey)) || {}).name || '';
-  const nav = (()=>{ const i = keys.findIndex(k=>k.k===wkProgKey), pv = keys[(i-1+keys.length)%keys.length], nx = keys[(i+1)%keys.length];
+  if(!(keys[wkProgIdx] && keys[wkProgIdx].k===wkProgKey)) wkProgIdx = keys.findIndex(k=>k.k===wkProgKey);
+  const cur = keys[wkProgIdx], H = wkHist(wkProgKey), R = wkRecords(wkProgKey);
+  const day = (()=>{ let n = 0; for(const g of wkProgGroups()){ if(wkProgIdx < n+g.items.length) return g.name; n += g.items.length; } return ''; })();
+  const nav = (()=>{ const i = wkProgIdx;
       return `<div class="wk-pick">
-        <button type="button" class="wk-pick-arr" onclick="wkProgKey='${escapeHtml(pv.k)}';renderWorkout()" aria-label="Previous exercise">‹</button>
+        <button type="button" class="wk-pick-arr" onclick="wkProgGo(${i-1})" aria-label="Previous exercise">‹</button>
         <button type="button" class="wk-pick-main" onclick="wkOpenExPicker()"><small>${escapeHtml(day ? day+' · ' : '')}${i+1} of ${keys.length}</small><b>${escapeHtml(cur.name)}</b><span>Change ▾</span></button>
-        <button type="button" class="wk-pick-arr" onclick="wkProgKey='${escapeHtml(nx.k)}';renderWorkout()" aria-label="Next exercise">›</button>
+        <button type="button" class="wk-pick-arr" onclick="wkProgGo(${i+1})" aria-label="Next exercise">›</button>
       </div>`; })();
   if(!H.length){
     let st = null; try{ const W = wkS(); wkProgSplitList().forEach(sp=>sp.plans.forEach(p=>(p.ex||[]).forEach(e=>{ if(!st && wkKey(e.name)===wkProgKey) st = wkStartFor(e); }))); }catch(e){}
@@ -18454,7 +18456,7 @@ function wkOpenExPicker(){
     <div class="sheet-body">
       ${wkProgChipsHtml(true)}
       <input type="search" class="wk-pick-q" placeholder="Search ${total} exercises" oninput="wkFilterPicker(this.value)">
-      ${groups.length ? groups.map(g=>`<div class="section-label wk-pg">${escapeHtml(g.name)}</div><div class="wk-pick-grid">${g.items.map(k=>`<button type="button" class="wk-pick-it ${k.k===wkProgKey?'on':''}" data-n="${escapeHtml(k.name.toLowerCase())}" onclick="wkProgKey='${escapeHtml(k.k)}';closeSheet();renderWorkout()"><b>${escapeHtml(k.name)}</b><small>${k.n ? k.n+' session'+(k.n===1?'':'s') : 'New · no sessions yet'}</small></button>`).join('')}</div>`).join('') : '<div class="wk-sub">No lifts in this split.</div>'}
+      ${(()=>{ let pos = 0; return groups.length ? groups.map(g=>`<div class="section-label wk-pg">${escapeHtml(g.name)}</div><div class="wk-pick-grid">${g.items.map(k=>{ const at = pos++; return `<button type="button" class="wk-pick-it ${at===wkProgIdx?'on':''}" data-n="${escapeHtml(k.name.toLowerCase())}" onclick="closeSheet();wkProgGo(${at})"><b>${escapeHtml(k.name)}</b><small>${k.n ? k.n+' session'+(k.n===1?'':'s') : 'New · no sessions yet'}</small></button>`; }).join('')}</div>`).join('') : '<div class="wk-sub">No lifts in this split.</div>'; })()}
     </div>`);
 }
 function wkFilterPicker(q){
