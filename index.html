@@ -17149,7 +17149,7 @@ function ciSetLog(i, key, val, redraw, tick){
 /* ---------- 2. Workout ---------- */
 const WK_ORDER = [1,2,3,4,5,6,0];
 const WK_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-let wkTab = 'train', wkProgKey = null, wkRest = null, wkAudio = null, wkPlanEdit = null, wkGoalEdit = null, wkTrainedCache = null;
+let wkTab = 'train', wkProgKey = null, wkProgSplit = null, wkRest = null, wkAudio = null, wkPlanEdit = null, wkGoalEdit = null, wkTrainedCache = null;
 
 function wkKey(n){ return String(n||'').toLowerCase().replace(/\(.*?\)/g,' ').replace(/[^a-z0-9]+/g,' ').trim(); }
 function wkSlug(n){ return wkKey(n).replace(/ /g,'_').slice(0,40) || uid(); }
@@ -18371,20 +18371,63 @@ function wkLoggedKeys(){
   wkLog().forEach(s=>(s.ex||[]).forEach(e=>{ if(e.kind==='cardio' || !wkDoneSets(e).length) return; const k = wkKey(e.name); const o = m.get(k) || {k, name:e.name, n:0, last:''}; o.n++; o.name = e.name; o.last = s.date; m.set(k, o); }));
   return Array.from(m.values()).sort((a,b)=>b.n-a.n || (a.last<b.last?1:-1));
 }
+/* ---- progress finder: browse by split -> day -> exercise ---- */
+function wkProgSplitList(){
+  const W = wkS();
+  return [{id:W.splitId, name:W.splitName || 'Current split', plans:W.plans||[], cur:true}]
+    .concat((W.splits||[]).map(x=>({id:x.id, name:x.name, plans:x.plans||[]})));
+}
+function wkProgSel(){
+  const L = wkProgSplitList();
+  if(wkProgSplit!=='all' && !L.some(x=>x.id===wkProgSplit)) wkProgSplit = L[0].id;
+  return wkProgSplit;
+}
+/* groups for the chosen split: one per day (plan), plus "Not in any split" on All */
+function wkProgGroups(){
+  const sel = wkProgSel(), logged = wkLoggedKeys(), lm = new Map(logged.map(o=>[o.k,o]));
+  const item = (k, name)=> lm.get(k) || {k, name, n:0, last:''};
+  const fromPlans = (plans, used)=> plans.map(p=>{
+    const items = [];
+    (p.ex||[]).forEach(e=>{ if(e.kind==='cardio') return; const k = wkKey(e.name); if(used.has(k)) return; used.add(k); items.push(item(k, e.name)); });
+    return {name:p.name, items};
+  }).filter(g=>g.items.length);
+  if(sel!=='all'){ const sp = wkProgSplitList().find(x=>x.id===sel); return fromPlans(sp.plans, new Set()); }
+  const used = new Set(), groups = [];
+  wkProgSplitList().forEach(sp=>{ fromPlans(sp.plans, used).forEach(g=>groups.push({name:sp.name+' · '+g.name, items:g.items})); });
+  const rest = logged.filter(o=>!used.has(o.k)); if(rest.length) groups.push({name:'Not in any split', items:rest});
+  return groups;
+}
+function wkProgKeys(){ return wkProgGroups().reduce((a,g)=>a.concat(g.items), []); }
+function wkSetProgSplit(id){ wkProgSplit = id; const ks = wkProgKeys(); if(ks.length && !ks.some(k=>k.k===wkProgKey)) wkProgKey = (ks.find(k=>k.n) || ks[0]).k; }
+function wkProgChipsHtml(inSheet){
+  const sel = wkProgSel(), L = wkProgSplitList();
+  const b = (id, name)=>`<button type="button" class="xchip ${sel===id?'on':''}" onclick="wkSetProgSplit('${escapeHtml(id)}');${inSheet ? 'wkOpenExPicker()' : 'renderWorkout()'}">${escapeHtml(name)}</button>`;
+  return `<div class="scroll-chips" style="${inSheet ? 'padding:0 0 10px' : 'padding:8px var(--gap) 0'}">${L.map(x=>b(x.id, x.name)).join('')}${b('all','All')}</div>`;
+}
 function wkProgressHtml(){
-  const keys = wkLoggedKeys();
-  if(!keys.length) return `<div class="wk-card"><div class="wk-h">Nothing to graph yet</div><div class="wk-sub">Log a workout and every exercise gets its own graph, records and history here.</div></div>${wkWeeklyHtml()}${wkBodyCardHtml(false)}`;
-  if(!wkProgKey || !keys.some(k=>k.k===wkProgKey)) wkProgKey = keys[0].k;
+  const keys = wkProgKeys();
+  if(!keys.length) return `${wkProgChipsHtml(false)}<div class="wk-card"><div class="wk-h">Nothing here yet</div><div class="wk-sub">This split has no lifts to track. Pick another split above.</div></div>${wkWeeklyHtml()}${wkBodyCardHtml(false)}`;
+  if(!wkProgKey || !keys.some(k=>k.k===wkProgKey)) wkProgKey = (keys.find(k=>k.n) || keys[0]).k;
   const cur = keys.find(k=>k.k===wkProgKey), H = wkHist(wkProgKey), R = wkRecords(wkProgKey);
+  const day = (wkProgGroups().find(g=>g.items.some(o=>o.k===wkProgKey)) || {}).name || '';
+  const nav = (()=>{ const i = keys.findIndex(k=>k.k===wkProgKey), pv = keys[(i-1+keys.length)%keys.length], nx = keys[(i+1)%keys.length];
+      return `<div class="wk-pick">
+        <button type="button" class="wk-pick-arr" onclick="wkProgKey='${escapeHtml(pv.k)}';renderWorkout()" aria-label="Previous exercise">‹</button>
+        <button type="button" class="wk-pick-main" onclick="wkOpenExPicker()"><small>${escapeHtml(day ? day+' · ' : '')}${i+1} of ${keys.length}</small><b>${escapeHtml(cur.name)}</b><span>Change ▾</span></button>
+        <button type="button" class="wk-pick-arr" onclick="wkProgKey='${escapeHtml(nx.k)}';renderWorkout()" aria-label="Next exercise">›</button>
+      </div>`; })();
+  if(!H.length){
+    let st = null; try{ const W = wkS(); wkProgSplitList().forEach(sp=>sp.plans.forEach(p=>(p.ex||[]).forEach(e=>{ if(!st && wkKey(e.name)===wkProgKey) st = wkStartFor(e); }))); }catch(e){}
+    return `${wkProgChipsHtml(false)}${nav}
+    <div class="wk-card"><div class="wk-h">${escapeHtml(cur.name)}<span>No sessions yet</span></div>
+      <div class="wk-sub">${st ? 'Starting weight: '+wkFmtKg(st.kg)+' kg × '+st.reps.join(', ')+'. ' : ''}Log it once and its graph, records and history start here.</div></div>
+    ${wkWeeklyHtml()}
+    ${wkBodyCardHtml(false)}`;
+  }
   const pts = H.map(h=>({d:h.s.date, v: Math.max(...h.sets.map(x=>wkE1(x.kg,x.r))) || Math.max(...h.sets.map(x=>Number(x.r)||0))}));
   const bw = !R.e1;
   return `
-    ${(()=>{ const i = keys.findIndex(k=>k.k===wkProgKey), pv = keys[(i-1+keys.length)%keys.length], nx = keys[(i+1)%keys.length];
-      return `<div class="wk-pick">
-        <button type="button" class="wk-pick-arr" onclick="wkProgKey='${escapeHtml(pv.k)}';renderWorkout()" aria-label="Previous exercise">‹</button>
-        <button type="button" class="wk-pick-main" onclick="wkOpenExPicker()"><small>Exercise ${i+1} of ${keys.length}</small><b>${escapeHtml(cur.name)}</b><span>Change ▾</span></button>
-        <button type="button" class="wk-pick-arr" onclick="wkProgKey='${escapeHtml(nx.k)}';renderWorkout()" aria-label="Next exercise">›</button>
-      </div>`; })()}
+    ${wkProgChipsHtml(false)}${nav}
     <div class="wk-card"><div class="wk-h">${escapeHtml(cur.name)}<span>${bw ? 'Best reps' : 'Est. 1 rep max'} · ${H.length} session${H.length===1?'':'s'}</span></div>
       ${wkLineSvg(pts, bw ? '' : ' kg')}
       <div class="tl-read" id="wkLineRead">${pts.length>1 ? (()=>{ const a = pts[0].v, b = pts[pts.length-1].v, d = Math.round((b-a)*10)/10; return d>0 ? 'Up '+d+(bw?' reps':' kg')+' since '+fmtDM(pts[0].d)+'.' : d<0 ? 'Down '+Math.abs(d)+(bw?' reps':' kg')+' since '+fmtDM(pts[0].d)+'.' : 'Level since '+fmtDM(pts[0].d)+'.'; })()+' Tap a point for that day.' : 'Log it again to start the line.'}</div>
@@ -18396,14 +18439,12 @@ function wkProgressHtml(){
     ${wkBodyCardHtml(false)}`;
 }
 function wkOpenExPicker(){
-  const keys = wkLoggedKeys(); if(!keys.length) return;
-  const plans = (wkS().plans||[]), used = new Set(), groups = [];
-  plans.forEach(p=>{ const ks = (p.ex||[]).map(x=>wkKey(x.name)).filter(k=>keys.some(o=>o.k===k) && !used.has(k)); ks.forEach(k=>used.add(k)); if(ks.length) groups.push({name:p.name, items:ks.map(k=>keys.find(o=>o.k===k))}); });
-  const rest = keys.filter(k=>!used.has(k)); if(rest.length) groups.push({name: groups.length ? 'Other' : 'Exercises', items:rest});
+  const groups = wkProgGroups(), total = groups.reduce((n,g)=>n+g.items.length,0);
   openSheet(`<div class="sheet-header"><button class="sheet-btn" onclick="closeSheet()">Close</button><h2>Pick an exercise</h2><span></span></div>
     <div class="sheet-body">
-      <input type="search" class="wk-pick-q" placeholder="Search ${keys.length} exercises" oninput="wkFilterPicker(this.value)">
-      ${groups.map(g=>`<div class="section-label wk-pg">${escapeHtml(g.name)}</div><div class="wk-pick-grid">${g.items.map(k=>`<button type="button" class="wk-pick-it ${k.k===wkProgKey?'on':''}" data-n="${escapeHtml(k.name.toLowerCase())}" onclick="wkProgKey='${escapeHtml(k.k)}';closeSheet();renderWorkout()"><b>${escapeHtml(k.name)}</b><small>${k.n} session${k.n===1?'':'s'}</small></button>`).join('')}</div>`).join('')}
+      ${wkProgChipsHtml(true)}
+      <input type="search" class="wk-pick-q" placeholder="Search ${total} exercises" oninput="wkFilterPicker(this.value)">
+      ${groups.length ? groups.map(g=>`<div class="section-label wk-pg">${escapeHtml(g.name)}</div><div class="wk-pick-grid">${g.items.map(k=>`<button type="button" class="wk-pick-it ${k.k===wkProgKey?'on':''}" data-n="${escapeHtml(k.name.toLowerCase())}" onclick="wkProgKey='${escapeHtml(k.k)}';closeSheet();renderWorkout()"><b>${escapeHtml(k.name)}</b><small>${k.n ? k.n+' session'+(k.n===1?'':'s') : 'New · no sessions yet'}</small></button>`).join('')}</div>`).join('') : '<div class="wk-sub">No lifts in this split.</div>'}
     </div>`);
 }
 function wkFilterPicker(q){
