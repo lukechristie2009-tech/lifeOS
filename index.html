@@ -19461,10 +19461,12 @@ function rpDelete(id){
    pet cash, streak or heat-map credit. Unticking clears the mark.
    Turning either on is instant; turning one off takes a 2-minute continuous hold. */
 const CG_HOLD_MS = 120000;
-function cgGet(){ const g = (state && state.claudeGuard) || {}; return {lock: g.lock!==false, flag: g.flag!==false}; }
+function cgGet(){ const g = (state && state.claudeGuard) || {}; return {lock: g.lock===true, flag: g.flag===true, scope: g.scope===true}; }
+const CG_OFF_MSG = {lock:'Claude can tick things for you again', flag:'Claude ticks count like yours again', scope:'Claude can change anything again'};
+const CG_ON_MSG = {lock:'Claude is locked out of ticking', flag:'Claude ticks will be flagged', scope:'Claude is limited to structure and focuses'};
 function cgSet(which, on){ const g = cgGet(); g[which] = !!on; state.claudeGuard = g; saveState(); render(); }
 function cgToggle(which){
-  if(!cgGet()[which]){ cgSet(which, true); toast(which==='lock' ? 'Claude is locked out of ticking again' : 'Claude ticks will be flagged again'); return; }
+  if(!cgGet()[which]){ cgSet(which, true); toast(CG_ON_MSG[which]); return; }
   cgAskOff(which);
 }
 function cgSweep(){
@@ -19478,17 +19480,75 @@ function cgSettingHtml(){
   const g = cgGet();
   return `<div class="section-label">Claude guard</div><div class="card">
     ${setToggleRow('Lock Claude out of ticking', g.lock
-      ? 'On. Claude can still add lists, reminders and features, but can\'t tick tasks, write reviews, check-ins or workout logs. Turning off takes a 2-minute hold'
+      ? 'On. Claude can\'t tick tasks or write reviews, check-ins or workout logs. Turning off takes a 2-minute hold'
       : 'Off. Claude can tick things for you', g.lock, "cgToggle('lock')")}
     ${setToggleRow('Flag anything Claude ticks', g.flag
       ? 'On. Claude ticks show 🤖 and don\'t count for XP, pet cash, streak or heat map. Turning off takes a 2-minute hold'
       : 'Off. Claude ticks count like yours', g.flag, "cgToggle('flag')")}
+    ${setToggleRow('Limit Claude to structure', g.scope
+      ? 'On. Claude can only change your focuses, routines, schedule, roadmaps, goals, skills and workout setup. No reminders, notes, lists or ticks. Turning off takes a 2-minute hold'
+      : 'Off. Claude can add and change anything', g.scope, "cgToggle('scope')")}
+  </div>
+  ${cgMadeHtml()}`;
+}
+/* ---------- Things Claude made: turn them off/on ----------
+   The database tags anything Claude creates with madeByClaude. Turning one off
+   takes it out of the app (kept here so it can come back exactly as it was). */
+function cgOffList(){ if(!state) return []; if(!Array.isArray(state.claudeOff)) state.claudeOff = []; return state.claudeOff; }
+function cgShowMade(){ return !(state && state.claudeHideMade === true); }
+function cgLiveMade(){
+  const out = [];
+  (state.reminders||[]).forEach(r=>{ if(r && r.madeByClaude) out.push({coll:'reminders', item:r, label:'🔔 '+(r.title||'Reminder'), sub:r.date||''}); });
+  (state.notes||[]).forEach(n=>{ if(n && n.madeByClaude) out.push({coll:'notes', item:n, label:'📝 '+(n.title||'Note'), sub:n.category||''}); });
+  Object.keys(state.todaysLists||{}).forEach(d=>{ const l = state.todaysLists[d]; (l && Array.isArray(l.items) ? l.items : []).forEach(it=>{ if(it && it.madeByClaude) out.push({coll:'tl', where:{date:d}, item:it, label:'📋 '+(it.title||'List item'), sub:"Today's List · "+d}); }); });
+  ['lifeFocuses','ecommerceFocuses'].forEach(K=>(state[K]||[]).forEach(f=>(f.days||[]).forEach(d=>(d.items||[]).forEach(it=>{ if(it && it.madeByClaude && !f.madeByClaude) out.push({coll:'routine', where:{K, f:f.id, date:d.date}, item:it, label:'🗓️ '+plainTitle(it.title||'Routine item'), sub:'Routine · '+d.date}); }))));
+  return out;
+}
+function cgRemoveLive(e){
+  if(e.coll==='reminders'){ state.reminders = (state.reminders||[]).filter(x=>x!==e.item); }
+  else if(e.coll==='notes'){ state.notes = (state.notes||[]).filter(x=>x!==e.item); }
+  else if(e.coll==='tl'){ const l = (state.todaysLists||{})[e.where.date]; if(l) l.items = l.items.filter(x=>x!==e.item); }
+  else if(e.coll==='routine'){ const f = (state[e.where.K]||[]).find(x=>x.id===e.where.f); const d = f && (f.days||[]).find(x=>x.date===e.where.date); if(d) d.items = d.items.filter(x=>x!==e.item); }
+  cgOffList().push({id:'off_'+uid(), coll:e.coll, where:e.where||null, item:e.item, label:e.label, sub:e.sub||'', at:Date.now()});
+}
+function cgRestore(o){
+  const it = o.item;
+  if(o.coll==='reminders'){ state.reminders = state.reminders||[]; if(!state.reminders.some(x=>x.id===it.id)) state.reminders.push(it); }
+  else if(o.coll==='notes'){ state.notes = state.notes||[]; if(!state.notes.some(x=>x.id===it.id)) state.notes.unshift(it); }
+  else if(o.coll==='tl'){ state.todaysLists = state.todaysLists||{}; const d = o.where.date; const l = state.todaysLists[d] || (state.todaysLists[d] = {date:d, items:[], insertRoutine:null}); if(!l.items.some(x=>x.id===it.id)){ l.items.push(it); l.items.sort((a,b)=>(a.order||0)-(b.order||0)); } }
+  else if(o.coll==='routine'){ const f = (state[o.where.K]||[]).find(x=>x.id===o.where.f); const d = f && (f.days||[]).find(x=>x.date===o.where.date); if(!d) return false; if(!d.items.some(x=>x.id===it.id)){ d.items.push(it); d.items.sort((a,b)=>(a.order||0)-(b.order||0)); } }
+  state.claudeOff = cgOffList().filter(x=>x!==o);
+  return true;
+}
+function cgItemOff(i){ const e = cgLiveMade()[i]; if(!e) return; cgRemoveLive(e); saveState(); render(); toast('Turned off: '+e.label); }
+function cgItemOn(id){ const o = cgOffList().find(x=>x.id===id); if(!o) return; if(!cgRestore(o)){ toast('That day no longer exists'); return; } saveState(); render(); toast('Back on: '+o.label); }
+function cgToggleShowMade(){
+  if(cgShowMade()){ state.claudeHideMade = true; cgLiveMade().forEach(cgRemoveLive); toast('Everything Claude made is off'); }
+  else { state.claudeHideMade = false; cgOffList().slice().forEach(cgRestore); toast('Everything Claude made is back on'); }
+  saveState(); render();
+}
+function cgAutoHide(){
+  if(!state || cgShowMade()) return;
+  const live = cgLiveMade(); if(!live.length) return;
+  live.forEach(cgRemoveLive); saveState();
+}
+function cgMadeHtml(){
+  const live = cgLiveMade(), off = cgOffList();
+  const rowOn = (e,i)=>`<div class="row"><div class="row-text"><div class="row-title">${escapeHtml(e.label)}</div>${e.sub?`<div class="row-sub">${escapeHtml(e.sub)}</div>`:''}</div><button class="toggle on" type="button" aria-pressed="true" onclick="cgItemOff(${i})"><div class="knob"></div></button></div>`;
+  const rowOff = o=>`<div class="row"><div class="row-text"><div class="row-title" style="opacity:.55">${escapeHtml(o.label)}</div>${o.sub?`<div class="row-sub">${escapeHtml(o.sub)}</div>`:''}</div><button class="toggle" type="button" aria-pressed="false" onclick="cgItemOn('${o.id}')"><div class="knob"></div></button></div>`;
+  return `<div class="section-label">Made by Claude</div><div class="card">
+    ${setToggleRow('Show things Claude made', cgShowMade()
+      ? 'On. Reminders, notes, list items and routine items Claude added show as normal'
+      : 'Off. Everything Claude adds is switched off, including new things', cgShowMade(), 'cgToggleShowMade()')}
+    ${live.map(rowOn).join('')}${off.map(rowOff).join('')}
+    ${!live.length && !off.length ? '<div class="row"><div class="row-sub">Nothing made by Claude yet. Anything Claude adds from now on will show here.</div></div>' : ''}
   </div>`;
 }
+(function(){ try{ const _r = render; render = function(){ try{ cgAutoHide(); }catch(e){} return _r.apply(this, arguments); }; }catch(e){} })();
 let cgHold = null;
 function cgAskOff(which){
   cgCloseHold();
-  const name = which==='lock' ? 'the Claude lock' : 'Claude flagging';
+  const name = {lock:'the Claude lock', flag:'Claude flagging', scope:'the structure-only limit'}[which] || 'this';
   const o = document.createElement('div'); o.id = 'cgHoldOv';
   o.innerHTML = `<style>
     #cgHoldOv{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.78);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -19508,7 +19568,7 @@ function cgAskOff(which){
   const tick = ()=>{
     if(!cgHold || !cgHold.start) return;
     const el = Date.now() - cgHold.start;
-    if(el >= CG_HOLD_MS){ const w = cgHold.which; cgCloseHold(); cgSet(w, false); toast(w==='lock' ? 'Claude lock is off' : 'Claude flagging is off'); return; }
+    if(el >= CG_HOLD_MS){ const w = cgHold.which; cgCloseHold(); cgSet(w, false); toast(CG_OFF_MSG[w]); return; }
     cgPaint(el); cgHold.raf = requestAnimationFrame(tick);
   };
   b.addEventListener('pointerdown', e=>{ e.preventDefault(); try{ b.setPointerCapture(e.pointerId); }catch(_){} if(!cgHold || cgHold.start) return; cgHold.start = Date.now(); b.classList.add('on'); tick(); });
