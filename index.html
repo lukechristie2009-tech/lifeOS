@@ -5415,7 +5415,7 @@ function renderTop3Card(){
     <div class="card">${rems.map((r,i)=>`
       <div class="row" data-swipe data-swipe-right="toggleReminder('${r.id}')" onclick="toggleReminder('${r.id}')" data-hold="cpMenu('rem','${r.id}')">
         <div class="checkbox ${r.done?'checked':''}">${r.done?'✓':''}</div>
-        <div class="row-text"><div class="row-title ${r.done?'done':''}">${escapeHtml(r.title)}</div></div>
+        <div class="row-text"><div class="row-title ${r.done?'done':''}">${escapeHtml(r.title)}${cgMark(r)}</div></div>
         <div class="top3-num">${i+1}</div>
       </div>`).join('')}
     </div>`;
@@ -5438,7 +5438,7 @@ function renderDashboardReminders(){
     <div class="row" data-hold="cpMenu('rem','${r.id}')">
       <div class="checkbox" onclick="toggleReminder('${r.id}')"></div>
       <div class="row-text" onclick="openReminderDetail('${r.id}')">
-        <div class="row-title">${escapeHtml(r.title)}</div>
+        <div class="row-title">${escapeHtml(r.title)}${cgMark(r)}</div>
         <div class="row-sub">${late? 'Due '+escapeHtml(fmtDM(r.date)) : escapeHtml([r.time, r.category].filter(Boolean).join(' · '))}</div>
       </div>
       ${late ? `<button class="mini-chip on" onclick="moveReminderToToday('${r.id}')">→ Today</button>` : `<span class="pill ${priorityColor(r.priority)}">${r.priority}</span>`}
@@ -6953,7 +6953,7 @@ function reminderRoutineRow(ps){
   const r = (state.reminders||[]).find(x=>String(x.id)===String(ps.reminderId)); if(!r) return '';
   return `<div class="row" style="cursor:pointer" onclick="openReminderDetail('${r.id}')">
     <div class="checkbox" onclick="event.stopPropagation();toggleReminder('${r.id}')"></div>
-    <div class="row-text"><div class="row-title">🔔 ${escapeHtml(r.title)}</div><div class="row-sub">Reminder${r.time?' · '+escapeHtml(fmtClockTime(r.time)):''}</div></div>
+    <div class="row-text"><div class="row-title">🔔 ${escapeHtml(r.title)}${cgMark(r)}</div><div class="row-sub">Reminder${r.time?' · '+escapeHtml(fmtClockTime(r.time)):''}</div></div>
     ${r.priority==='High'?'<span class="pill red">High</span>':''}
   </div>`;
 }
@@ -7813,7 +7813,7 @@ function routineRow(it, lifeFocusId, ecomFocusId, date){
       <div class="row" ${clickAttr}>
         <div class="checkbox ${it.done?'checked':''}" style="${editable?'':'opacity:.5'}">${it.done?'✓':''}</div>
         <div class="row-text">
-          <div class="row-title ${it.done?'done':''}">${escapeHtml(niceTitle(it.title))}</div>
+          <div class="row-title ${it.done?'done':''}">${escapeHtml(niceTitle(it.title))}${cgMark(it)}</div>
           <div class="row-sub">${list.length? doneCount+' of '+list.length+' done':''}</div>
         </div>
         <div class="chevron" style="transform:rotate(${it.expanded?90:0}deg)">›</div>
@@ -7859,7 +7859,7 @@ function routineRow(it, lifeFocusId, ecomFocusId, date){
     <div class="row" ${rowAttrs}>
       <div class="checkbox ${it.done?'checked':''}" style="${editable?'':'opacity:.5'}" ${cbOnclick}>${it.done?'✓':''}</div>
       <div class="row-text">
-        <div class="row-title ${it.done?'done':''}">${escapeHtml(niceTitle(it.title))}</div>
+        <div class="row-title ${it.done?'done':''}">${escapeHtml(niceTitle(it.title))}${cgMark(it)}</div>
         ${subParts.length? `<div class="row-sub clamp">${escapeHtml(subParts.join(' · '))}</div>`:''}
         ${meta.length? `<div class="row-meta">${escapeHtml(meta.join(' · '))}</div>`:''}
         ${notesLink}
@@ -8312,7 +8312,7 @@ function todaysListItemRow(it, dateStr, idx, total){
     <div class="row" data-swipe data-swipe-right="toggleTlItemDone('${dateStr}','${it.id}')" style="align-items:flex-start">
       <div class="checkbox ${it.done?'checked':''}" onclick="event.stopPropagation();toggleTlItemDone('${dateStr}','${it.id}')">${it.done?'✓':''}</div>
       <div class="row-text" onclick="openEditTodaysListItemSheet('${dateStr}','${it.id}')" data-hold="cpMenu('tl','${dateStr}','${it.id}')" style="cursor:pointer">
-        <div class="row-title ${it.done?'done':''}">${isReminder?'🔔 ':''}${escapeHtml(it.title)}</div>${it.done && it.byClaude ? '<div class="row-meta">🤖 Ticked by Claude · doesn\'t count</div>' : ''}
+        <div class="row-title ${it.done?'done':''}">${isReminder?'🔔 ':''}${escapeHtml(it.title)}${cgMark(it)}</div>${it.done && it.byClaude ? '<div class="row-meta">🤖 Ticked by Claude · doesn\'t count</div>' : ''}
         ${it.note? `<button class="note-link" onclick="event.stopPropagation();openTodaysListNote('${dateStr}','${it.id}')">📝 View notes</button>`:''}${it.noteRef && typeof nrChip==='function' ? nrChip(it.noteRef) : ''}
         ${isReminder && it.priority? `<span class="pill ${priorityColor(it.priority)}">${it.priority}</span>` : ''}
       </div>
@@ -11380,7 +11380,7 @@ function onNotesSearchInput(v){
 function renderNoteRow(n){
   return `<div class="row" data-swipe data-swipe-left="deleteNote('${n.id}')" onclick="openNoteDetail('${n.id}')" data-hold="openNoteDetail('${n.id}')">
     <div class="row-text">
-      <div class="row-title">${escapeHtml(n.title||'Untitled')}</div>
+      <div class="row-title">${escapeHtml(n.title||'Untitled')}${cgMark(n)}</div>
       <div class="row-sub">${escapeHtml((n.body||'').slice(0,60))}</div>
     </div>
     <div class="chevron">›</div>
@@ -12843,7 +12843,7 @@ function reminderRow(r){
     <div class="row" data-swipe data-swipe-right="toggleReminder('${r.id}')" ${r.done?'':`data-swipe-left="snoozeReminder('${r.id}')"`} onclick="openReminderDetail('${r.id}')" data-hold="cpMenu('rem','${r.id}')">
       <div class="checkbox ${r.done?'checked':''}" onclick="event.stopPropagation();toggleReminder('${r.id}')">${r.done?'✓':''}</div>
       <div class="row-text">
-        <div class="row-title ${r.done?'done':''}">${escapeHtml(r.title)}</div>
+        <div class="row-title ${r.done?'done':''}">${escapeHtml(r.title)}${cgMark(r)}</div>
         ${sub?`<div class="row-sub" ${late?'style="color:var(--red)"':''}>${escapeHtml(sub)}</div>`:''}
         ${r.category?`<div style="margin-top:2px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--text-3);opacity:.75">${escapeHtml(r.category)}</div>`:''}
       </div>
@@ -12876,7 +12876,7 @@ function renderGeneralReminders(){
   const open = all.filter(r=>!r.done), done = all.filter(r=>r.done);
   const row = r=>`<div class="row" data-swipe data-swipe-right="toggleReminder('${r.id}')" onclick="openReminderDetail('${r.id}')" data-hold="cpMenu('rem','${r.id}')">
       <div class="checkbox ${r.done?'checked':''}" onclick="event.stopPropagation();toggleReminder('${r.id}')">${r.done?'✓':''}</div>
-      <div class="row-text"><div class="row-title ${r.done?'done':''}">${escapeHtml(r.title)}</div>${r.notes?`<div class="row-sub clamp">${escapeHtml(r.notes)}</div>`:''}${r.noteRef && typeof nrChip==='function' ? nrChip(r.noteRef) : ''}</div></div>`;
+      <div class="row-text"><div class="row-title ${r.done?'done':''}">${escapeHtml(r.title)}${cgMark(r)}</div>${r.notes?`<div class="row-sub clamp">${escapeHtml(r.notes)}</div>`:''}${r.noteRef && typeof nrChip==='function' ? nrChip(r.noteRef) : ''}</div></div>`;
   return remKindToggle() + `<div class="hint" style="margin:8px 20px 0">General reminders have no date and never ping you. They're things to keep in mind, like "work on Solaries".</div>`
     + (open.length ? `<div class="section-label">General · ${open.length}</div><div class="card">${open.map(row).join('')}</div>` : `<div class="card" style="margin-top:8px"><div class="empty"><div class="icon">📝</div><div class="msg">Nothing here yet. Tap + to add one</div></div></div>`)
     + (done.length ? `<details class="done-group"><summary class="section-label">Completed · ${done.length} ›</summary><div class="card">${done.slice(0,60).map(row).join('')}</div></details>` : '');
@@ -19471,6 +19471,7 @@ function cgToggle(which){
 }
 function cgSweep(){
   if(!state) return;
+  cgUnstash();
   const clr = it=>{ if(it && it.byClaude && !it.done) delete it.byClaude; if(it && Array.isArray(it.checklist)) it.checklist.forEach(clr); if(it && Array.isArray(it.merged)) it.merged.forEach(clr); };
   [...(state.lifeFocuses||[]), ...(state.ecommerceFocuses||[])].forEach(f=>(f.days||[]).forEach(d=>(d.items||[]).forEach(clr)));
   Object.values(state.todaysLists||{}).forEach(l=>(l && Array.isArray(l.items) ? l.items : []).forEach(clr));
@@ -19489,66 +19490,74 @@ function cgSettingHtml(){
       ? 'On. Claude can only change your focuses, routines, schedule, roadmaps, goals, skills and workout setup. No reminders, notes, lists or ticks. Turning off takes a long hold'
       : 'Off. Claude can add and change anything', g.scope, "cgToggle('scope')")}
   </div>
-  ${cgMadeHtml()}`;
+  ${nagSettingHtml()}`;
 }
-/* ---------- Things Claude made: turn them off/on ----------
-   The database tags anything Claude creates with madeByClaude. Turning one off
-   takes it out of the app (kept here so it can come back exactly as it was). */
-function cgOffList(){ if(!state) return []; if(!Array.isArray(state.claudeOff)) state.claudeOff = []; return state.claudeOff; }
-function cgShowMade(){ return !(state && state.claudeHideMade === true); }
-function cgLiveMade(){
-  const out = [];
-  (state.reminders||[]).forEach(r=>{ if(r && r.madeByClaude) out.push({coll:'reminders', item:r, label:'🔔 '+(r.title||'Reminder'), sub:r.date||''}); });
-  (state.notes||[]).forEach(n=>{ if(n && n.madeByClaude) out.push({coll:'notes', item:n, label:'📝 '+(n.title||'Note'), sub:n.category||''}); });
-  Object.keys(state.todaysLists||{}).forEach(d=>{ const l = state.todaysLists[d]; (l && Array.isArray(l.items) ? l.items : []).forEach(it=>{ if(it && it.madeByClaude) out.push({coll:'tl', where:{date:d}, item:it, label:'📋 '+(it.title||'List item'), sub:"Today's List · "+d}); }); });
-  ['lifeFocuses','ecommerceFocuses'].forEach(K=>(state[K]||[]).forEach(f=>(f.days||[]).forEach(d=>(d.items||[]).forEach(it=>{ if(it && it.madeByClaude && !f.madeByClaude) out.push({coll:'routine', where:{K, f:f.id, date:d.date}, item:it, label:'🗓️ '+plainTitle(it.title||'Routine item'), sub:'Routine · '+d.date}); }))));
-  return out;
+/* Things Claude made get a faint ✦ (the database tags them madeByClaude). */
+function cgMark(it){ return it && it.madeByClaude ? '<span class="cg-mk" title="Made by Claude" aria-label="Made by Claude">✦</span>' : ''; }
+(function(){ try{ const st = document.createElement('style'); st.textContent = '.cg-mk{font-size:.62em;opacity:.32;margin-left:5px;vertical-align:2px;font-weight:400}'; document.head.appendChild(st); }catch(e){} })();
+/* the old "Made by Claude" switches were removed: put back anything that was switched off */
+function cgUnstash(){
+  if(!state || !Array.isArray(state.claudeOff) || !state.claudeOff.length){ if(state && state.claudeOff) delete state.claudeOff; if(state && 'claudeHideMade' in state) delete state.claudeHideMade; return; }
+  state.claudeOff.slice().forEach(o=>{ const it=o.item; if(!it) return;
+    if(o.coll==='reminders'){ state.reminders=state.reminders||[]; if(!state.reminders.some(x=>x.id===it.id)) state.reminders.push(it); }
+    else if(o.coll==='notes'){ state.notes=state.notes||[]; if(!state.notes.some(x=>x.id===it.id)) state.notes.unshift(it); }
+    else if(o.coll==='tl'){ state.todaysLists=state.todaysLists||{}; const d=o.where.date; const l=state.todaysLists[d]||(state.todaysLists[d]={date:d,items:[],insertRoutine:null}); if(!l.items.some(x=>x.id===it.id)) l.items.push(it); }
+    else if(o.coll==='routine'){ const f=(state[o.where.K]||[]).find(x=>x.id===o.where.f); const d=f&&(f.days||[]).find(x=>x.date===o.where.date); if(d && !d.items.some(x=>x.id===it.id)) d.items.push(it); }
+  });
+  delete state.claudeOff; delete state.claudeHideMade;
 }
-function cgRemoveLive(e){
-  if(e.coll==='reminders'){ state.reminders = (state.reminders||[]).filter(x=>x!==e.item); }
-  else if(e.coll==='notes'){ state.notes = (state.notes||[]).filter(x=>x!==e.item); }
-  else if(e.coll==='tl'){ const l = (state.todaysLists||{})[e.where.date]; if(l) l.items = l.items.filter(x=>x!==e.item); }
-  else if(e.coll==='routine'){ const f = (state[e.where.K]||[]).find(x=>x.id===e.where.f); const d = f && (f.days||[]).find(x=>x.date===e.where.date); if(d) d.items = d.items.filter(x=>x!==e.item); }
-  cgOffList().push({id:'off_'+uid(), coll:e.coll, where:e.where||null, item:e.item, label:e.label, sub:e.sub||'', at:Date.now()});
+
+/* ---------- Nag until done (7 Dec 2026) ----------
+   From the set time, if any of today's tasks (routine tasks due by then, untimed
+   ones, and Today's List) aren't ticked, the server sends a notification every
+   5 seconds until they are. Not while LifeOS is open on screen. Turning it on is
+   instant; turning it off, or moving the time later, takes a long hold. */
+const NAG_HOLD_MS = 60000;
+function nagGet(){ const n = (state && state.nagCfg) || {}; return {on: n.on===true, time: /^\d{1,2}:\d{2}$/.test(n.time||'') ? n.time : '20:00'}; }
+function nagSet(patch){ state.nagCfg = Object.assign(nagGet(), patch); saveState(); render(); }
+function nagToggle(){
+  if(!nagGet().on){ nagSet({on:true}); toast('Nagging is on from '+fmtClockTime(nagGet().time)); return; }
+  holdConfirm({title:'Turn off nagging?', ms:NAG_HOLD_MS, done:()=>{ nagSet({on:false}); toast('Nagging is off'); }});
 }
-function cgRestore(o){
-  const it = o.item;
-  if(o.coll==='reminders'){ state.reminders = state.reminders||[]; if(!state.reminders.some(x=>x.id===it.id)) state.reminders.push(it); }
-  else if(o.coll==='notes'){ state.notes = state.notes||[]; if(!state.notes.some(x=>x.id===it.id)) state.notes.unshift(it); }
-  else if(o.coll==='tl'){ state.todaysLists = state.todaysLists||{}; const d = o.where.date; const l = state.todaysLists[d] || (state.todaysLists[d] = {date:d, items:[], insertRoutine:null}); if(!l.items.some(x=>x.id===it.id)){ l.items.push(it); l.items.sort((a,b)=>(a.order||0)-(b.order||0)); } }
-  else if(o.coll==='routine'){ const f = (state[o.where.K]||[]).find(x=>x.id===o.where.f); const d = f && (f.days||[]).find(x=>x.date===o.where.date); if(!d) return false; if(!d.items.some(x=>x.id===it.id)){ d.items.push(it); d.items.sort((a,b)=>(a.order||0)-(b.order||0)); } }
-  state.claudeOff = cgOffList().filter(x=>x!==o);
-  return true;
+function nagTimeChange(el){
+  const v = el && el.value; if(!/^\d{1,2}:\d{2}$/.test(v||'')) return;
+  const cur = nagGet();
+  if(!cur.on || v <= cur.time){ nagSet({time:v}); toast('Nag time set to '+fmtClockTime(v)); return; }
+  el.value = cur.time;
+  holdConfirm({title:'Move nagging later to '+fmtClockTime(v)+'?', ms:NAG_HOLD_MS, done:()=>{ nagSet({time:v}); toast('Nag time set to '+fmtClockTime(v)); }});
 }
-function cgItemOff(i){ const e = cgLiveMade()[i]; if(!e) return; cgRemoveLive(e); saveState(); render(); toast('Turned off: '+e.label); }
-function cgItemOn(id){ const o = cgOffList().find(x=>x.id===id); if(!o) return; if(!cgRestore(o)){ toast('That day no longer exists'); return; } saveState(); render(); toast('Back on: '+o.label); }
-function cgToggleShowMade(){
-  if(cgShowMade()){ state.claudeHideMade = true; cgLiveMade().forEach(cgRemoveLive); toast('Everything Claude made is off'); }
-  else { state.claudeHideMade = false; cgOffList().slice().forEach(cgRestore); toast('Everything Claude made is back on'); }
-  saveState(); render();
-}
-function cgAutoHide(){
-  if(!state || cgShowMade()) return;
-  const live = cgLiveMade(); if(!live.length) return;
-  live.forEach(cgRemoveLive); saveState();
-}
-function cgMadeHtml(){
-  const live = cgLiveMade(), off = cgOffList();
-  const rowOn = (e,i)=>`<div class="row"><div class="row-text"><div class="row-title">${escapeHtml(e.label)}</div>${e.sub?`<div class="row-sub">${escapeHtml(e.sub)}</div>`:''}</div><button class="toggle on" type="button" aria-pressed="true" onclick="cgItemOff(${i})"><div class="knob"></div></button></div>`;
-  const rowOff = o=>`<div class="row"><div class="row-text"><div class="row-title" style="opacity:.55">${escapeHtml(o.label)}</div>${o.sub?`<div class="row-sub">${escapeHtml(o.sub)}</div>`:''}</div><button class="toggle" type="button" aria-pressed="false" onclick="cgItemOn('${o.id}')"><div class="knob"></div></button></div>`;
-  return `<div class="section-label">Made by Claude</div><div class="card">
-    ${setToggleRow('Show things Claude made', cgShowMade()
-      ? 'On. Reminders, notes, list items and routine items Claude added show as normal'
-      : 'Off. Everything Claude adds is switched off, including new things', cgShowMade(), 'cgToggleShowMade()')}
-    ${live.map(rowOn).join('')}${off.map(rowOff).join('')}
-    ${!live.length && !off.length ? '<div class="row"><div class="row-sub">Nothing made by Claude yet. Anything Claude adds from now on will show here.</div></div>' : ''}
+function nagSettingHtml(){
+  const n = nagGet();
+  return `<div class="section-label">Nag until done</div><div class="card">
+    ${setToggleRow('Spam me until my tasks are done', n.on
+      ? 'On. From the time below, a notification every 5 seconds until today\'s tasks are ticked. Not while LifeOS is open. Turning off takes a long hold'
+      : 'Off', n.on, 'nagToggle()')}
+    <div class="row"><div class="row-text"><div class="row-title">Starts at</div><div class="row-sub">Counts routine tasks due by then, untimed tasks and Today's List${n.on?'. Moving it later takes a long hold':''}</div></div>
+      <input type="time" value="${n.time}" onchange="nagTimeChange(this)" style="background:transparent;color:var(--text);border:none;font-size:17px"></div>
   </div>`;
 }
-(function(){ try{ const _r = render; render = function(){ try{ cgAutoHide(); }catch(e){} return _r.apply(this, arguments); }; }catch(e){} })();
+/* tells the server LifeOS is open on screen, so the nag holds off */
+(function(){
+  const URL_ = 'https://xjzovtfgbwufbvphxtvy.supabase.co/rest/v1/rpc/lifeos_ping', KEY_ = 'sb_publishable_6fgX-0LqfHnk1K4h5rmL1g_qlSrrg0X';
+  let busy = false;
+  async function ping(){
+    if(busy || document.hidden || !window.LifeSync || !LifeSync.signedIn) return;
+    busy = true;
+    try{ const t = await LifeSync.token(); if(t) await fetch(URL_, {method:'POST', headers:{apikey:KEY_, Authorization:'Bearer '+t, 'Content-Type':'application/json'}, body:'{}', keepalive:true}); }catch(e){}
+    busy = false;
+  }
+  setInterval(ping, 5000);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) ping(); });
+  setTimeout(ping, 3000);
+})();
+
 let cgHold = null;
 function cgAskOff(which){
-  cgCloseHold();
   const name = {lock:'the Claude lock', flag:'Claude flagging', scope:'the structure-only limit'}[which] || 'this';
+  holdConfirm({title:'Turn off '+name+'?', ms:CG_HOLD_MS, done:()=>{ cgSet(which, false); toast(CG_OFF_MSG[which]); }});
+}
+function holdConfirm(opt){
+  cgCloseHold();
   const o = document.createElement('div'); o.id = 'cgHoldOv';
   o.innerHTML = `<style>
     #cgHoldOv{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.78);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -19557,18 +19566,18 @@ function cgAskOff(which){
     #cgHoldBtn.on{background:rgba(255,80,80,.18)}
     #cgHoldCancel{background:none;border:none;color:#fff;opacity:.7;font-size:16px;padding:10px 20px}
   </style>
-  <h3>Turn off ${name}?</h3>
+  <h3>${escapeHtml(opt.title||'Are you sure?')}</h3>
   <p>Hold the button until it turns off. If you let go, it starts again.</p>
   <button id="cgHoldBtn" type="button"><span id="cgHoldTx">Hold</span></button>
   <button id="cgHoldCancel" type="button">Keep it on</button>`;
   document.body.appendChild(o);
-  cgHold = {which, start:0, raf:0};
+  cgHold = {opt, start:0, raf:0};
   const b = document.getElementById('cgHoldBtn');
   const reset = ()=>{ if(!cgHold) return; cgHold.start = 0; cancelAnimationFrame(cgHold.raf); b.classList.remove('on'); cgPaint(0); };
   const tick = ()=>{
     if(!cgHold || !cgHold.start) return;
     const el = Date.now() - cgHold.start;
-    if(el >= CG_HOLD_MS){ const w = cgHold.which; cgCloseHold(); cgSet(w, false); toast(CG_OFF_MSG[w]); return; }
+    if(el >= (cgHold.opt.ms||CG_HOLD_MS)){ const o = cgHold.opt; cgCloseHold(); try{ o.done && o.done(); }catch(e){} return; }
     cgPaint(el); cgHold.raf = requestAnimationFrame(tick);
   };
   b.addEventListener('pointerdown', e=>{ e.preventDefault(); try{ b.setPointerCapture(e.pointerId); }catch(_){} if(!cgHold || cgHold.start) return; cgHold.start = Date.now(); b.classList.add('on'); tick(); });
