@@ -17535,6 +17535,22 @@ function wkSplitsInit(W){
     }catch(e){ console.error('shower req', e); }
     W._needSync = true;
   }
+  if(!W.seedPPLDec7c){
+    /* 7 Dec (c): any exercise from the old split keeps its old sets, reps and settings exactly;
+       only the new exercises use the new rep ranges (at 2 sets). */
+    W.seedPPLDec7c = true;
+    const sp = W.splitId==='s_ppl' ? W : W.splits.find(x=>x.id==='s_ppl');
+    const old = W.splitId==='s_gym_old' ? W : W.splits.find(x=>x.id==='s_gym_old');
+    if(sp && old){
+      const prev = {};
+      (old.plans||[]).forEach(p=>(p.ex||[]).forEach(e=>{ const k = wkKey(e.name); if(!prev[k]) prev[k] = e; }));
+      (sp.plans||[]).forEach(p=>p.ex.forEach(e=>{
+        const o = prev[wkKey(e.name)]; if(!o) return;
+        ['kind','sets','lo','hi','rest','inc','step','note','moves'].forEach(f=>{ if(o[f]!==undefined) e[f] = JSON.parse(JSON.stringify(o[f])); else delete e[f]; });
+      }));
+    }
+    W._needSync = true;
+  }
   const t = todayISO(), due = W.splitSwitches.filter(x=>x.date<=t).sort((a,b)=>a.date<b.date?-1:1);
   if(!due.length) return;
   W.splitSwitches = W.splitSwitches.filter(x=>x.date>t);
