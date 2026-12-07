@@ -4201,6 +4201,7 @@ async function loadState(){
 
 let saveTimer=null;
 function saveState(){
+  try{ cgSweep(); }catch(e){}
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async ()=>{
     try{
@@ -5112,7 +5113,7 @@ function computeStreak(){
     const ds = isoDate(cur);
     const d = allDays[ds];
     if(!d || d.items.length===0) break;
-    const allDone = d.items.every(it=>it.done);
+    const allDone = d.items.every(it=>it.done && !it.byClaude);
     if(!allDone) break;
     streak++;
     cur.setDate(cur.getDate()-1);
@@ -6566,10 +6567,10 @@ function nextUpLine(item){
 function lifeXp(){
   let xp = 0;
   [...(state.lifeFocuses||[]), ...(state.ecommerceFocuses||[])].forEach(f=>(f.days||[]).forEach(d=>(d.items||[]).forEach(it=>{
-    if(it.done) xp += it.forcedDone ? 5 : 10;
+    if(it.done && !it.byClaude) xp += it.forcedDone ? 5 : 10;
   })));
-  Object.keys(state.dailyReviews||{}).forEach(()=>{ xp += 25; });
-  (state.reminders||[]).forEach(r=>{ if(r.done||r.completed) xp += 5; });
+  Object.keys(state.dailyReviews||{}).forEach(k=>{ if(!((state.dailyReviews||{})[k]||{}).byClaude) xp += 25; });
+  (state.reminders||[]).forEach(r=>{ if((r.done||r.completed) && !r.byClaude) xp += 5; });
   (state.goals||[]).forEach(g=>{ if(g.done) xp += 50; });
   (state.skills||[]).forEach(sk=>{ xp += 5*((sk.learnedDates||[]).length || Number(sk.sessions)||0); });
   return xp;
@@ -6696,7 +6697,7 @@ function hmMode(){ return state && state.ui && state.ui.hmMode==='list' ? 'list'
 function hmSetMode(m){ state.ui = state.ui || {}; state.ui.hmMode = m; saveState(); render(); openHeatmapSheet(true); }
 function tlDayPct(ds){
   const l = (state.todaysLists||{})[ds]; const its = l && Array.isArray(l.items) ? l.items : [];
-  return its.length ? its.filter(x=>x.done).length/its.length : null;
+  return its.length ? its.filter(x=>x.done && !x.byClaude).length/its.length : null;
 }
 function tlLeftOn(ds){
   const l = (state.todaysLists||{})[ds];
@@ -6975,7 +6976,7 @@ function toggleDrMore(btn){
   const show = el.style.display==='none'; el.style.display = show?'block':'none';
   btn.textContent = show ? 'Hide full breakdown' : 'Show full breakdown';
 }
-function dayPct(ds){ if(dayOffEntryFor(ds)) return null; const its = getHistoricalDayData(ds).items; return its.length ? its.filter(x=>x.done).length/its.length : null; }
+function dayPct(ds){ if(dayOffEntryFor(ds)) return null; const its = getHistoricalDayData(ds).items; return its.length ? its.filter(x=>x.done && !x.byClaude).length/its.length : null; }
 function heatmapHtml(weeks, opts){
   opts = opts || {};
   const today = todayISO(); const t = new Date(today+'T00:00:00'); const dow = (t.getDay()+6)%7;
@@ -7844,6 +7845,7 @@ function routineRow(it, lifeFocusId, ecomFocusId, date){
   if(skill) subParts.push('Learned: '+skill.name);
   const meta = [];
   if(it.carriedFrom) meta.push('↪ from '+fmtDM(it.carriedFrom));
+  if(it.done && it.byClaude) meta.push('🤖 Ticked by Claude · doesn\'t count');
   const loggedMin = (state.timerLogs||[]).filter(l=>l.itemDate===date && l.itemId===it.id).reduce((a,l)=>a+l.minutes,0);
   if(loggedMin) meta.push('⏱ '+fmtMins(loggedMin));
 
@@ -8310,7 +8312,7 @@ function todaysListItemRow(it, dateStr, idx, total){
     <div class="row" data-swipe data-swipe-right="toggleTlItemDone('${dateStr}','${it.id}')" style="align-items:flex-start">
       <div class="checkbox ${it.done?'checked':''}" onclick="event.stopPropagation();toggleTlItemDone('${dateStr}','${it.id}')">${it.done?'✓':''}</div>
       <div class="row-text" onclick="openEditTodaysListItemSheet('${dateStr}','${it.id}')" data-hold="cpMenu('tl','${dateStr}','${it.id}')" style="cursor:pointer">
-        <div class="row-title ${it.done?'done':''}">${isReminder?'🔔 ':''}${escapeHtml(it.title)}</div>
+        <div class="row-title ${it.done?'done':''}">${isReminder?'🔔 ':''}${escapeHtml(it.title)}</div>${it.done && it.byClaude ? '<div class="row-meta">🤖 Ticked by Claude · doesn\'t count</div>' : ''}
         ${it.note? `<button class="note-link" onclick="event.stopPropagation();openTodaysListNote('${dateStr}','${it.id}')">📝 View notes</button>`:''}${it.noteRef && typeof nrChip==='function' ? nrChip(it.noteRef) : ''}
         ${isReminder && it.priority? `<span class="pill ${priorityColor(it.priority)}">${it.priority}</span>` : ''}
       </div>
@@ -14880,7 +14882,7 @@ function pkHead(kind, title, meta){
   return `<div class="pk-k">${escapeHtml(kind)}</div><div class="pk-t">${escapeHtml(title)}</div>${meta?`<div class="pk-m">${escapeHtml(meta)}</div>`:''}`;
 }
 function pkRoutineMeta(it){
-  return [it.time && /^\d/.test(it.time) ? fmtClockTime(it.time) : (it.displayText||''), it.duration ? it.duration+' min' : '', it.done ? (it.forcedDone ? 'Ticked anyway' : 'Done') : 'Not done yet'].filter(Boolean).join(' · ');
+  return [it.time && /^\d/.test(it.time) ? fmtClockTime(it.time) : (it.displayText||''), it.duration ? it.duration+' min' : '', it.done ? (it.byClaude ? 'Ticked by Claude (doesn\'t count)' : it.forcedDone ? 'Ticked anyway' : 'Done') : 'Not done yet'].filter(Boolean).join(' · ');
 }
 /* dashboard tiles and the Up next card: contents, then the old hold options */
 function peekTask(focusId, date, itemId){
@@ -15568,7 +15570,7 @@ function gmOn(){ return !(state && state.gameOff); }
 function gmToggle(){ state.gameOff = !state.gameOff; saveState(); render(); }
 function gmTodayXp(){
   let xp = 0;
-  try{ getTodayRoutineEntries().forEach(e=>{ if(e.item.done) xp += e.item.forcedDone ? 5 : 10; }); if((state.dailyReviews||{})[todayISO()]) xp += 25; }catch(e){}
+  try{ getTodayRoutineEntries().forEach(e=>{ if(e.item.done && !e.item.byClaude) xp += e.item.forcedDone ? 5 : 10; }); { const rv = (state.dailyReviews||{})[todayISO()]; if(rv && !rv.byClaude) xp += 25; } }catch(e){}
   return xp;
 }
 let __gmLastXp = null, __gmLastClick = {t:0, x:0, y:0}, __gmCombo = {n:0, t:0};
@@ -16638,7 +16640,7 @@ function renderActivities(){
 /* ---------- Timeline page ---------- */
 function tlPointsByDay(){
   const m = {}, add = (ds, v)=>{ if(ds) m[ds] = (m[ds]||0) + v; };
-  [...(state.lifeFocuses||[]), ...(state.ecommerceFocuses||[])].forEach(f=>(f.days||[]).forEach(d=>(d.items||[]).forEach(it=>{ if(it.done) add(d.date, it.forcedDone ? 5 : 10); })));
+  [...(state.lifeFocuses||[]), ...(state.ecommerceFocuses||[])].forEach(f=>(f.days||[]).forEach(d=>(d.items||[]).forEach(it=>{ if(it.done && !it.byClaude) add(d.date, it.forcedDone ? 5 : 10); })));
   Object.keys(state.dailyReviews||{}).forEach(ds=>add(ds, 25));
   (state.goals||[]).forEach(g=>{ if(g.done && g.doneAt) add(isoDate(new Date(g.doneAt)), 50); });
   return m;
@@ -19221,7 +19223,8 @@ function rtInsideSettingHtml(){
   <div class="section-label">Routine design</div><div class="card">
     ${setToggleRow('Dashboard tiles show task details', rtInsideOn() ? 'On. Routine tiles on the Dashboard list their note and steps' : 'Off. Dashboard tiles show the task name only', rtInsideOn(), 'rtToggleInside()')}
   </div>
-  ${tickAllSettingHtml()}`;
+  ${tickAllSettingHtml()}
+  ${cgSettingHtml()}`;
 }
 function rtInsideHtml(it, date){
   try{
@@ -19451,6 +19454,80 @@ function rpDelete(id){
       what that tick did.
    3. Every setting gets a short line saying what it does.
    ================================================================ */
+
+/* ---------- Claude guard (7 Dec 2026) ----------
+   Lock: the database refuses any tick, review, check-in or workout log written by Claude.
+   Flag: if Claude ticks something anyway (lock off), it's marked 🤖 and earns no XP,
+   pet cash, streak or heat-map credit. Unticking clears the mark.
+   Turning either on is instant; turning one off takes a 2-minute continuous hold. */
+const CG_HOLD_MS = 120000;
+function cgGet(){ const g = (state && state.claudeGuard) || {}; return {lock: g.lock!==false, flag: g.flag!==false}; }
+function cgSet(which, on){ const g = cgGet(); g[which] = !!on; state.claudeGuard = g; saveState(); render(); }
+function cgToggle(which){
+  if(!cgGet()[which]){ cgSet(which, true); toast(which==='lock' ? 'Claude is locked out of ticking again' : 'Claude ticks will be flagged again'); return; }
+  cgAskOff(which);
+}
+function cgSweep(){
+  if(!state) return;
+  const clr = it=>{ if(it && it.byClaude && !it.done) delete it.byClaude; if(it && Array.isArray(it.checklist)) it.checklist.forEach(clr); if(it && Array.isArray(it.merged)) it.merged.forEach(clr); };
+  [...(state.lifeFocuses||[]), ...(state.ecommerceFocuses||[])].forEach(f=>(f.days||[]).forEach(d=>(d.items||[]).forEach(clr)));
+  Object.values(state.todaysLists||{}).forEach(l=>(l && Array.isArray(l.items) ? l.items : []).forEach(clr));
+  (state.reminders||[]).forEach(r=>{ if(r && r.byClaude && !(r.done||r.completed)) delete r.byClaude; });
+}
+function cgSettingHtml(){
+  const g = cgGet();
+  return `<div class="section-label">Claude guard</div><div class="card">
+    ${setToggleRow('Lock Claude out of ticking', g.lock
+      ? 'On. Claude can still add lists, reminders and features, but can\'t tick tasks, write reviews, check-ins or workout logs. Turning off takes a 2-minute hold'
+      : 'Off. Claude can tick things for you', g.lock, "cgToggle('lock')")}
+    ${setToggleRow('Flag anything Claude ticks', g.flag
+      ? 'On. Claude ticks show 🤖 and don\'t count for XP, pet cash, streak or heat map. Turning off takes a 2-minute hold'
+      : 'Off. Claude ticks count like yours', g.flag, "cgToggle('flag')")}
+  </div>`;
+}
+let cgHold = null;
+function cgAskOff(which){
+  cgCloseHold();
+  const name = which==='lock' ? 'the Claude lock' : 'Claude flagging';
+  const o = document.createElement('div'); o.id = 'cgHoldOv';
+  o.innerHTML = `<style>
+    #cgHoldOv{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.78);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+    #cgHoldOv h3{margin:0;font-size:22px} #cgHoldOv p{margin:0;opacity:.75;max-width:300px;font-size:15px;line-height:1.4}
+    #cgHoldBtn{position:relative;width:190px;height:190px;border-radius:50%;border:none;background:rgba(255,255,255,.08);color:#fff;font-size:17px;font-weight:600;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+    #cgHoldBtn svg{position:absolute;inset:0;transform:rotate(-90deg)} #cgHoldBtn.on{background:rgba(255,80,80,.18)}
+    #cgHoldCancel{background:none;border:none;color:#fff;opacity:.7;font-size:16px;padding:10px 20px}
+  </style>
+  <h3>Turn off ${name}?</h3>
+  <p>Hold the button for 2 full minutes without letting go. If you let go, it starts again.</p>
+  <button id="cgHoldBtn" type="button"><svg viewBox="0 0 190 190"><circle cx="95" cy="95" r="88" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="8"/><circle id="cgHoldArc" cx="95" cy="95" r="88" fill="none" stroke="#ff5a5a" stroke-width="8" stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="553"/></svg><span id="cgHoldTx">Hold · 2:00</span></button>
+  <button id="cgHoldCancel" type="button">Keep it on</button>`;
+  document.body.appendChild(o);
+  cgHold = {which, start:0, raf:0};
+  const b = document.getElementById('cgHoldBtn');
+  const reset = ()=>{ if(!cgHold) return; cgHold.start = 0; cancelAnimationFrame(cgHold.raf); b.classList.remove('on'); cgPaint(0); };
+  const tick = ()=>{
+    if(!cgHold || !cgHold.start) return;
+    const el = Date.now() - cgHold.start;
+    if(el >= CG_HOLD_MS){ const w = cgHold.which; cgCloseHold(); cgSet(w, false); toast(w==='lock' ? 'Claude lock is off' : 'Claude flagging is off'); return; }
+    cgPaint(el); cgHold.raf = requestAnimationFrame(tick);
+  };
+  b.addEventListener('pointerdown', e=>{ e.preventDefault(); try{ b.setPointerCapture(e.pointerId); }catch(_){} if(!cgHold || cgHold.start) return; cgHold.start = Date.now(); b.classList.add('on'); tick(); });
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=> b.addEventListener(ev, reset));
+  b.addEventListener('contextmenu', e=> e.preventDefault());
+  o.addEventListener('touchmove', e=> e.preventDefault(), {passive:false});
+  document.getElementById('cgHoldCancel').onclick = cgCloseHold;
+  cgHold.vis = ()=>{ if(document.hidden) reset(); };
+  document.addEventListener('visibilitychange', cgHold.vis);
+}
+function cgPaint(el){
+  const a = document.getElementById('cgHoldArc'), t = document.getElementById('cgHoldTx'); if(!a || !t) return;
+  const f = Math.min(1, el/CG_HOLD_MS); a.setAttribute('stroke-dashoffset', String(553*(1-f)));
+  const left = Math.ceil((CG_HOLD_MS-el)/1000); t.textContent = (el ? 'Keep holding · ' : 'Hold · ') + Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+}
+function cgCloseHold(){
+  if(cgHold){ cancelAnimationFrame(cgHold.raf); if(cgHold.vis) document.removeEventListener('visibilitychange', cgHold.vis); }
+  cgHold = null; const o = document.getElementById('cgHoldOv'); if(o) o.remove();
+}
 
 /* ---------- 2. Tick everything inside ---------- */
 function tickAllOn(){ return !!(state && state.tickAllInside); }
