@@ -469,6 +469,7 @@ input,textarea,select{font-family:inherit;}
 .xchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:16px;}
 .xchip{border:none;border-radius:var(--radius-pill);padding:8px 14px;font-size:14px;font-weight:600;background:var(--fill);color:var(--text-2);}
 .xchip.on{background:var(--accent);color:var(--accent-ink);}
+.wk-sp-chip{white-space:nowrap;padding:7px 14px;font-size:14px;line-height:1.2;}
 .xbtn{width:100%;border:none;border-radius:14px;padding:15px;font-size:16px;font-weight:600;margin-top:10px;}
 .xbtn.green{background:var(--green);color:#fff;}
 .xbtn.gray{background:var(--card);color:var(--text);}
@@ -18409,7 +18410,8 @@ function wkProgKeys(){ return wkProgGroups().reduce((a,g)=>a.concat(g.items), []
 function wkSetProgSplit(id){ wkProgSplit = id; const ks = wkProgKeys(); if(ks.length && !ks.some(k=>k.k===wkProgKey)) wkProgKey = (ks.find(k=>k.n) || ks[0]).k; }
 function wkProgChipsHtml(inSheet){
   const sel = wkProgSel(), L = wkProgSplitList();
-  const b = (id, name)=>`<button type="button" class="xchip ${sel===id?'on':''}" onclick="wkSetProgSplit('${escapeHtml(id)}');${inSheet ? 'wkOpenExPicker()' : 'renderWorkout()'}">${escapeHtml(name)}</button>`;
+  const short = n=>String(n||'').replace(/\s*\(.*?\)\s*/g,' ').trim() || n;
+  const b = (id, name)=>`<button type="button" class="xchip wk-sp-chip ${sel===id?'on':''}" title="${escapeHtml(name)}" onclick="wkSetProgSplit('${escapeHtml(id)}');${inSheet ? 'wkOpenExPicker()' : 'renderWorkout()'}">${escapeHtml(short(name))}</button>`;
   return `<div class="scroll-chips" style="${inSheet ? 'padding:0 0 10px' : 'padding:8px var(--gap) 0'}">${L.map(x=>b(x.id, x.name)).join('')}${b('all','All')}</div>`;
 }
 function wkProgressHtml(){
