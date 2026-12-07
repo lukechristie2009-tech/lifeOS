@@ -17291,6 +17291,14 @@ function wkRecords(key, skipId){
   return R;
 }
 /* the upgrade rule: hit the top of the range on every set -> add weight */
+/* starting weight/reps set on a plan exercise (used until it has history) */
+function wkStartFor(ex){
+  const ok = x=>x && Number(x.kg)>0 && Array.isArray(x.reps) && x.reps.length;
+  if(ok(ex.start)) return ex.start;
+  const k = wkKey(ex.name); let f = null;
+  try{ (wkS().plans||[]).forEach(p=>(p.ex||[]).forEach(e=>{ if(!f && wkKey(e.name)===k && ok(e.start)) f = e.start; })); }catch(e){}
+  return f;
+}
 function wkSuggest(ex, skipId){
   const last = wkLast(wkKey(ex.name), skipId);
   if(ex.kind==='amrap'){
@@ -17299,6 +17307,7 @@ function wkSuggest(ex, skipId){
     return {kg:null, r:null, tone:'same', msg:'Beat '+wkSetTxt(last.sets[0], 'amrap')+(best.reps > (Number(last.sets[0].r)||0) ? ' · best '+best.reps+' reps' : ''), last};
   }
   const inc = Number(ex.inc) || Number(wkS().cfg.inc) || 2.5;
+  if(!last && ex.kind!=='cardio' && ex.kind!=='time'){ const st = wkStartFor(ex); if(st) return {kg:st.kg, r:st.reps[0], reps:st.reps.slice(), tone:'same', msg:wkFmtKg(st.kg)+' kg · aim for '+st.reps.join(', ')+' (starting weight)', last:null}; }
   if(!last) return {kg:null, r:null, tone:'new', msg: ex.kind==='cardio' ? 'First time logging this' : ex.kind==='time' ? 'First time: log how long you hold it' : 'First time: pick a weight you can do '+ex.lo+'–'+ex.hi+' reps with', last:null};
   if(ex.kind==='cardio') return {kg:null, r:null, tone:'same', msg:'Last: '+(last.sets[0].m||'?')+' min'+(last.sets[0].d ? ' · '+last.sets[0].d : ''), last};
   const sets = last.sets, top = Math.max(0, ...sets.map(x=>Number(x.kg)||0));
@@ -17578,6 +17587,29 @@ function wkSplitsInit(W){
           if((e.kind||'reps')!=='reps' || CORE.includes(wkKey(e.name))) return;
           if(wkKey(e.name)==='adductors'){ e.lo = 6; e.hi = 8; } else { e.lo = 5; e.hi = 8; }
         });
+      });
+    }
+    W._needSync = true;
+  }
+  if(!W.seedPPLDec8){
+    /* 8 Dec: Preacher curl out of both pulls -> Lying Cable Curl at the same weight/reps (32.5 kg x 7).
+       Pull B already had Lying Cable Curl, so its preacher is just removed.
+       Pull B ends with Cable Curl Hand Over (forearms) 22.5 x 5; Push B ends with Cable Curl Hand Under 50 x 8. */
+    W.seedPPLDec8 = true;
+    const sp = W.splitId==='s_ppl' ? W : W.splits.find(x=>x.id==='s_ppl');
+    if(sp){
+      const LCC = {kg:32.5, reps:[7,7]};
+      const mk = (id, name, start)=>({id, name, kind:'reps', sets:2, lo:5, hi:8, rest:90, inc:null, note:'', start});
+      (sp.plans||[]).forEach(p=>{
+        const isPreacher = e=>wkKey(e.name)==='ez bar preacher curl';
+        const hasLCC = p.ex.some(e=>wkKey(e.name)==='lying cable curl');
+        if(hasLCC) p.ex = p.ex.filter(e=>!isPreacher(e));
+        else p.ex = p.ex.map(e=> isPreacher(e) ? mk('e_lying_cable_curl_'+p.id.slice(-1), 'Lying Cable Curl', LCC) : e);
+        p.ex.forEach(e=>{ if(wkKey(e.name)==='lying cable curl' && !e.start) e.start = LCC; });
+        if(p.id==='p_ppl_pull_b' && !p.ex.some(e=>wkKey(e.name)==='cable curl hand over'))
+          p.ex.push(mk('e_cable_curl_hand_over_b', 'Cable Curl Hand Over', {kg:22.5, reps:[5,5]}));
+        if(p.id==='p_ppl_push_b' && !p.ex.some(e=>wkKey(e.name)==='cable curl hand under'))
+          p.ex.push(mk('e_cable_curl_hand_under_b', 'Cable Curl Hand Under', {kg:50, reps:[8,8]}));
       });
     }
     W._needSync = true;
