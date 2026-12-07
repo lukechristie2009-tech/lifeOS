@@ -17503,6 +17503,38 @@ function wkSplitsInit(W){
     if(state.data){ const g = state.data.gym || (state.data.gym = {}); g.progression = WK_PPL_PROG; }
     W._needSync = true;
   }
+  if(!W.seedPPLDec7b){
+    /* 7 Dec (b): 2 sets on everything like before; both leg days = the old Lower day + that day's core */
+    W.seedPPLDec7b = true;
+    const sp = W.splitId==='s_ppl' ? W : W.splits.find(x=>x.id==='s_ppl');
+    if(sp){
+      const old = W.splitId==='s_gym_old' ? W : W.splits.find(x=>x.id==='s_gym_old');
+      const lowerP = old && (old.plans||[]).find(p=>p.id==='p_lower');
+      const lower = lowerP && lowerP.ex.length ? lowerP.ex : [
+        {name:'Hack Squat', lo:5, hi:8, rest:150, inc:null}, {name:'Romanian Deadlift', lo:5, hi:8, rest:150, inc:null},
+        {name:'Laying Leg Curl', lo:5, hi:8, rest:90, inc:null}, {name:'Leg Extensions', lo:5, hi:8, rest:90, inc:null},
+        {name:'Rocking Standing Calf Raise', lo:5, hi:8, rest:90, inc:null}, {name:'Adductors', lo:6, hi:8, rest:120, inc:1.25}];
+      const legs = (pid, core)=>{
+        const p = (sp.plans||[]).find(x=>x.id===pid); if(!p) return;
+        const c = p.ex.find(e=>wkKey(e.name)===wkKey(core));
+        p.ex = lower.map((e,i)=>Object.assign({}, e, {id:'e_'+wkSlug(e.name)+'_'+pid.slice(-1)+i, kind:'reps', sets:2}));
+        if(c) p.ex.push(c);
+      };
+      legs('p_ppl_legs_a', 'Hanging Leg Raise');
+      legs('p_ppl_legs_b', 'Cable Crunches');
+      (sp.plans||[]).forEach(p=>p.ex.forEach(e=>{ if((e.kind||'reps')==='reps' || e.kind==='time') e.sets = 2; }));
+    }
+    /* night shower: scrub full body with soap */
+    try{
+      if(!state.taskReqs || typeof state.taskReqs!=='object') state.taskReqs = {};
+      const rb = Array.isArray(state.taskReqs.readyforbed) ? state.taskReqs.readyforbed : taskReqList('readyforbed');
+      const sh = rb.find(r=>r.id==='2rly4bg1') || rb.find(r=>/shower/i.test(r.label||''));
+      if(sh) sh.label = '🚿 Shower – scrub full body with soap';
+      else rb.push({id:'showerscrub', type:'check', label:'🚿 Shower – scrub full body with soap'});
+      state.taskReqs.readyforbed = rb;
+    }catch(e){ console.error('shower req', e); }
+    W._needSync = true;
+  }
   const t = todayISO(), due = W.splitSwitches.filter(x=>x.date<=t).sort((a,b)=>a.date<b.date?-1:1);
   if(!due.length) return;
   W.splitSwitches = W.splitSwitches.filter(x=>x.date>t);
