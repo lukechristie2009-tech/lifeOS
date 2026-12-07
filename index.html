@@ -17833,7 +17833,8 @@ function renderWorkout(){
     body = wkTab==='split' ? wkSplitHtml() : wkTab==='progress' ? wkProgressHtml() : wkTab==='goals' ? wkGoalsHtml() : wkTab==='history' ? wkHistoryHtml() : (A ? wkLiveHtml(A) : wkTodayHtml(plan));
   }catch(e){ console.error('workout', e); body = `<div class="wk-card"><div class="wk-sub">Something went wrong drawing this tab: ${escapeHtml(e.message)}</div></div>`; }
   el.innerHTML = `
-    <div class="header"><h1>Workout</h1><div class="sub">${escapeHtml(DAY_NAMES[wkDow(today)])} · ${escapeHtml(plan ? plan.name : 'Rest day')}</div></div>
+    <div class="header" style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px"><div><h1>Workout</h1><div class="sub">${escapeHtml(DAY_NAMES[wkDow(today)])} · ${escapeHtml(plan ? plan.name : 'Rest day')}</div></div>
+      <button type="button" class="xchip ${W.cfg.restOff ? '' : 'on'}" style="flex-shrink:0;margin-bottom:4px" onclick="wkToggleRest()" aria-pressed="${W.cfg.restOff ? 'false' : 'true'}">⏱ Rest ${W.cfg.restOff ? 'off' : 'on'}</button></div>
     <div class="wk-hero">
       <div class="wk-hero-top">
         <button type="button" class="wk-streak" onclick="wkEditTotal()" aria-label="Workouts done, tap to change"><span class="fl">🏋️</span><b>${wkTotal()}</b><span>workouts</span></button>
@@ -18234,8 +18235,15 @@ function wkRestEl(){
   return el;
 }
 function wkRestStart(sec, name){
+  if(wkS().cfg.restOff) return;
   wkRest = {end: Date.now()+sec*1000, total: sec, name: name||'', beeped:false};
   wkRestTick();
+}
+function wkToggleRest(){
+  const c = wkS().cfg; c.restOff = !c.restOff;
+  if(c.restOff) wkRestStop();
+  saveState(); renderWorkout();
+  toast(c.restOff ? 'Rest timer off' : 'Rest timer on');
 }
 function wkRestAdd(d){ if(!wkRest) return; wkRest.end += d*1000; wkRest.beeped = false; wkRestTick(); }
 function wkRestStop(){ wkRest = null; document.body.classList.remove('wk-resting'); const el = document.getElementById('wkRestPill'); if(el) el.classList.remove('show','done'); }
