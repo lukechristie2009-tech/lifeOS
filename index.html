@@ -17551,6 +17551,35 @@ function wkSplitsInit(W){
     }
     W._needSync = true;
   }
+  if(!W.seedPPLDec7d){
+    /* 7 Dec (d): back work = his old four (wide pulldown, close-grip pulldown, seated cable row, T-bar row)
+       swapped into the same slots; every non-core exercise at 5–8 reps (Adductors stays 6–8). */
+    W.seedPPLDec7d = true;
+    const sp = W.splitId==='s_ppl' ? W : W.splits.find(x=>x.id==='s_ppl');
+    const old = W.splitId==='s_gym_old' ? W : W.splits.find(x=>x.id==='s_gym_old');
+    if(sp){
+      const prev = {};
+      ((old && old.plans) || []).forEach(p=>(p.ex||[]).forEach(e=>{ const k = wkKey(e.name); if(!prev[k]) prev[k] = e; }));
+      const swap = {
+        p_ppl_pull_a: {'Weighted Pull-ups':'Lat Pulldown Machine Wide Grip', 'Barbell Row':'T Bar Row', 'Lat Pulldown Machine Wide Grip':'Lat Pulldown Close Grip'},
+        p_ppl_pull_b: {'Chin-ups':'Lat Pulldown Close Grip', 'Chest Supported Row':'Seated Cable Row', 'Single Arm Cable Pulldown':'Lat Pulldown Machine Wide Grip'}
+      };
+      const CORE = ['hanging leg raise','cable crunches','flat bench lying leg raise','crunches'];
+      (sp.plans||[]).forEach(p=>{
+        const m = swap[p.id];
+        if(m) p.ex = p.ex.map((e,i)=>{
+          const to = m[e.name]; if(!to) return e;
+          const o = prev[wkKey(to)] || {};
+          return {id:'e_'+wkSlug(to)+'_'+p.id.slice(-1)+i, name:to, kind:'reps', sets: o.sets||2, lo:5, hi:8, rest: o.rest||150, inc: o.inc!=null ? o.inc : null, note: o.note||''};
+        });
+        p.ex.forEach(e=>{
+          if((e.kind||'reps')!=='reps' || CORE.includes(wkKey(e.name))) return;
+          if(wkKey(e.name)==='adductors'){ e.lo = 6; e.hi = 8; } else { e.lo = 5; e.hi = 8; }
+        });
+      });
+    }
+    W._needSync = true;
+  }
   const t = todayISO(), due = W.splitSwitches.filter(x=>x.date<=t).sort((a,b)=>a.date<b.date?-1:1);
   if(!due.length) return;
   W.splitSwitches = W.splitSwitches.filter(x=>x.date>t);
