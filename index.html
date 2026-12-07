@@ -19480,13 +19480,13 @@ function cgSettingHtml(){
   const g = cgGet();
   return `<div class="section-label">Claude guard</div><div class="card">
     ${setToggleRow('Lock Claude out of ticking', g.lock
-      ? 'On. Claude can\'t tick tasks or write reviews, check-ins or workout logs. Turning off takes a 2-minute hold'
+      ? 'On. Claude can\'t tick tasks or write reviews, check-ins or workout logs. Turning off takes a long hold'
       : 'Off. Claude can tick things for you', g.lock, "cgToggle('lock')")}
     ${setToggleRow('Flag anything Claude ticks', g.flag
-      ? 'On. Claude ticks show 🤖 and don\'t count for XP, pet cash, streak or heat map. Turning off takes a 2-minute hold'
+      ? 'On. Claude ticks show 🤖 and don\'t count for XP, pet cash, streak or heat map. Turning off takes a long hold'
       : 'Off. Claude ticks count like yours', g.flag, "cgToggle('flag')")}
     ${setToggleRow('Limit Claude to structure', g.scope
-      ? 'On. Claude can only change your focuses, routines, schedule, roadmaps, goals, skills and workout setup. No reminders, notes, lists or ticks. Turning off takes a 2-minute hold'
+      ? 'On. Claude can only change your focuses, routines, schedule, roadmaps, goals, skills and workout setup. No reminders, notes, lists or ticks. Turning off takes a long hold'
       : 'Off. Claude can add and change anything', g.scope, "cgToggle('scope')")}
   </div>
   ${cgMadeHtml()}`;
@@ -19554,12 +19554,12 @@ function cgAskOff(which){
     #cgHoldOv{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.78);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
     #cgHoldOv h3{margin:0;font-size:22px} #cgHoldOv p{margin:0;opacity:.75;max-width:300px;font-size:15px;line-height:1.4}
     #cgHoldBtn{position:relative;width:190px;height:190px;border-radius:50%;border:none;background:rgba(255,255,255,.08);color:#fff;font-size:17px;font-weight:600;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-    #cgHoldBtn svg{position:absolute;inset:0;transform:rotate(-90deg)} #cgHoldBtn.on{background:rgba(255,80,80,.18)}
+    #cgHoldBtn.on{background:rgba(255,80,80,.18)}
     #cgHoldCancel{background:none;border:none;color:#fff;opacity:.7;font-size:16px;padding:10px 20px}
   </style>
   <h3>Turn off ${name}?</h3>
-  <p>Hold the button for 2 full minutes without letting go. If you let go, it starts again.</p>
-  <button id="cgHoldBtn" type="button"><svg viewBox="0 0 190 190"><circle cx="95" cy="95" r="88" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="8"/><circle id="cgHoldArc" cx="95" cy="95" r="88" fill="none" stroke="#ff5a5a" stroke-width="8" stroke-linecap="round" stroke-dasharray="553" stroke-dashoffset="553"/></svg><span id="cgHoldTx">Hold · 2:00</span></button>
+  <p>Hold the button until it turns off. If you let go, it starts again.</p>
+  <button id="cgHoldBtn" type="button"><span id="cgHoldTx">Hold</span></button>
   <button id="cgHoldCancel" type="button">Keep it on</button>`;
   document.body.appendChild(o);
   cgHold = {which, start:0, raf:0};
@@ -19580,9 +19580,7 @@ function cgAskOff(which){
   document.addEventListener('visibilitychange', cgHold.vis);
 }
 function cgPaint(el){
-  const a = document.getElementById('cgHoldArc'), t = document.getElementById('cgHoldTx'); if(!a || !t) return;
-  const f = Math.min(1, el/CG_HOLD_MS); a.setAttribute('stroke-dashoffset', String(553*(1-f)));
-  const left = Math.ceil((CG_HOLD_MS-el)/1000); t.textContent = (el ? 'Keep holding · ' : 'Hold · ') + Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+  const t = document.getElementById('cgHoldTx'); if(t) t.textContent = el ? 'Keep holding' : 'Hold';
 }
 function cgCloseHold(){
   if(cgHold){ cancelAnimationFrame(cgHold.raf); if(cgHold.vis) document.removeEventListener('visibilitychange', cgHold.vis); }
