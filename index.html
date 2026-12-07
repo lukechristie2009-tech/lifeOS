@@ -17391,6 +17391,80 @@ function wkCindySplit(){
   const week = {}; for(let d=0; d<7; d++) week[d] = plan.id;
   return {id:'s_totaranui', name:'Totaranui (no gym)', plans:[plan], week};
 }
+/* PPL x2 (7 Dec 2026). [name, sets, lo, hi, compound?, note]. Names that match his
+   old exercises reuse them so history follows; "kind" defaults to reps. */
+const WK_PPL_PROG = 'Progressively increase weight or reps. Keep most sets 1–2 reps from failure. Rest 2–3 min on compounds, 60–120 sec on isolation. Track every workout.';
+const WK_PPL = [
+  ['Push A', 1, [
+    ['Bench Press',3,5,8,1,'Barbell bench press'],
+    ['Incline Dumbbell Press',3,8,12,1,''],
+    ['Cable Flys',2,12,15,0,'Cable chest flyes'],
+    ['Machine Seated Shoulder Press',3,8,10,1,'Seated shoulder press'],
+    ['Cable Lateral Raise',3,12,15,0,''],
+    ['Cable Tricep Pushdown',3,10,15,0,''],
+    ['Cable Rope Overhead Tricep Extension',2,10,15,0,'Overhead cable extensions']]],
+  ['Pull A', 2, [
+    ['Weighted Pull-ups',3,6,10,1,'Log the added weight'],
+    ['Barbell Row',3,6,10,1,''],
+    ['Lat Pulldown Machine Wide Grip',3,10,12,1,'Lat pulldowns'],
+    ['Rear Delt Machine',3,12,15,0,'Reverse pec deck'],
+    ['EZ Bar Preacher Curl',3,8,12,0,'Preacher curls'],
+    ['Cable Rope Hammer Curls',2,10,12,0,'Hammer curls']]],
+  ['Legs A', 3, [
+    ['Barbell Back Squat',3,6,10,1,'Barbell squats'],
+    ['Romanian Deadlift',3,8,10,1,''],
+    ['Leg Press',3,10,12,1,''],
+    ['Laying Leg Curl',3,10,15,0,'Leg curls'],
+    ['Rocking Standing Calf Raise',3,12,15,0,'Standing calf raises'],
+    ['Hanging Leg Raise',3,12,15,0,'']]],
+  ['Push B', 4, [
+    ['Barbell Incline Bench Press',3,6,10,1,''],
+    ['Flat Dumbbell Press',3,8,12,1,''],
+    ['Pec Deck',2,12,15,0,''],
+    ['Machine Seated Shoulder Press',2,10,12,1,'Machine shoulder press'],
+    ['Dumbbell Lateral Raise',3,12,20,0,''],
+    ['Cable Tricep Pushdown',3,10,15,0,'']]],
+  ['Pull B', 5, [
+    ['Chin-ups',3,6,10,1,''],
+    ['Chest Supported Row',3,8,12,1,''],
+    ['Single Arm Cable Pulldown',3,10,12,0,'Reps per arm'],
+    ['Reverse Cable Flyes',2,12,15,0,''],
+    ['Lying Cable Curl',3,10,15,0,''],
+    ['EZ Bar Preacher Curl',2,10,12,0,'Preacher curls']]],
+  ['Legs B', 6, [
+    ['Hack Squat',3,8,12,1,''],
+    ['Bulgarian Split Squat',2,10,10,1,'10 each leg'],
+    ['Seated Leg Curl',3,10,15,0,''],
+    ['Leg Extensions',3,12,15,0,''],
+    ['Seated Calf Raise',3,12,15,0,''],
+    ['Cable Crunches',3,12,15,0,'']]]
+];
+function wkPPLSplit(W){
+  /* carry each exercise's own settings (increment, rep step, notes) over from the old split */
+  const old = {};
+  (W.plans||[]).forEach(p=>(p.ex||[]).forEach(e=>{ const k = wkKey(e.name); if(!old[k]) old[k] = e; }));
+  const plans = [], week = {0:null,1:null,2:null,3:null,4:null,5:null,6:null};
+  WK_PPL.forEach(([name, dow, list])=>{
+    const id = 'p_ppl_'+wkSlug(name);
+    plans.push({id, name, ex: list.map(([n, sets, lo, hi, big, note], i)=>{
+      const o = old[wkKey(n)] || {};
+      const notes = [note, o.note].filter(Boolean).filter((v,j,a)=>a.indexOf(v)===j).join(' · ');
+      const ex = {id:'e_'+wkSlug(n)+'_'+i, name:n, kind:'reps', sets, lo, hi, rest: big ? 150 : 90, inc: o.inc!=null ? o.inc : null, note: notes};
+      if(o.step!=null) ex.step = o.step;
+      return ex;
+    })});
+    week[dow] = id;
+  });
+  /* Sunday stays a rest day (never breaks the streak); the optional session is there to start if he wants it */
+  plans.push({id:'p_ppl_sunday_optional', name:'Sunday optional', ex:[
+    {id:'e_light_stretching_0', name:'Light Stretching', kind:'cardio', sets:1, lo:10, hi:10, rest:0, inc:null, note:'Optional'},
+    {id:'e_shoulder_mobility_1', name:'Shoulder Mobility', kind:'cardio', sets:1, lo:5, hi:10, rest:0, inc:null, note:'Optional'},
+    {id:'e_hip_mobility_2', name:'Hip Mobility', kind:'cardio', sets:1, lo:5, hi:10, rest:0, inc:null, note:'Optional'},
+    {id:'e_easy_walking_3', name:'Easy Walking', kind:'cardio', sets:1, lo:20, hi:30, rest:0, inc:null, note:'Optional'},
+    {id:'e_light_calisthenics_4', name:'Light Calisthenics', kind:'cardio', sets:1, lo:10, hi:15, rest:0, inc:null, note:'Optional'}
+  ]});
+  return {id:'s_ppl', name:'PPL x2', plans, week};
+}
 let wkSwitchPending = false;
 function wkSplitsInit(W){
   if(!W.splitId){ W.splitId = 's_gym'; W.splitName = 'Gym split'; }
@@ -17412,6 +17486,21 @@ function wkSplitsInit(W){
       const at = pl.ex.findIndex(x=>x.kind==='amrap');
       pl.ex.splice(at>=0 ? at+1 : 0, 0, ...add);
     }
+    W._needSync = true;
+  }
+  if(!W.seedPPLDec7){
+    /* 7 Dec 2026: switch to the PPL x2 split. Exercises he already does keep their
+       logged names so every weight, PR, "last time" and upgrade target carries over. */
+    W.seedPPLDec7 = true;
+    const ppl = wkPPLSplit(W);
+    if(W.splitId==='s_totaranui'){ W.splits.push(ppl); }
+    else {
+      W.splits = W.splits.filter(x=>x.id!=='s_ppl' && x.id!=='s_gym_old');
+      W.splits.push({id:'s_gym_old', name:'Old split (Upper/Lower + PPL)', plans:W.plans, week:W.week});
+      W.splitId = ppl.id; W.splitName = ppl.name; W.plans = ppl.plans; W.week = ppl.week;
+      wkTrainedCache = null;
+    }
+    if(state.data){ const g = state.data.gym || (state.data.gym = {}); g.progression = WK_PPL_PROG; }
     W._needSync = true;
   }
   const t = todayISO(), due = W.splitSwitches.filter(x=>x.date<=t).sort((a,b)=>a.date<b.date?-1:1);
@@ -17666,7 +17755,7 @@ function wkTodayHtml(plan){
   const nx = W.splitSwitches.slice().sort((a,b)=>a.date<b.date?-1:1)[0];
   const soon = nx && nx.date <= addDaysISO(todayISO(), 21) ? `<div class="wk-card" onclick="wkSetTab('split')" style="cursor:pointer"><div class="wk-sub" style="margin:0">⏭ Switching to <b>${escapeHtml(wkSplitName(nx.splitId))}</b> on ${escapeHtml(DAY_NAMES[wkDow(nx.date)])} ${fmtDM(nx.date)}</div></div>` : '';
   return `${soon}
-    ${plan ? `<div class="section-label">Today's plan</div><div class="wk-card">${fresh ? '<div class="wk-sub" style="margin:0 0 6px">The rule: beat last week by one rep on every exercise. Once you hit 8 reps on every set, go up 1.25 kg if you can. Log a weight the first time and from then on each exercise tells you the target.</div>' : ''}${list || '<div class="wk-sub">No exercises in this workout yet. Add some in Split.</div>'}</div>` : `<div class="wk-card"><div class="wk-h">Rest day</div><div class="wk-sub">Nothing on your split today. You can still start any workout below, and rest days never break your streak.</div></div>`}
+    ${plan ? `<div class="section-label">Today's plan</div><div class="wk-card">${fresh ? '<div class="wk-sub" style="margin:0 0 6px">The rule: beat last week by one rep on every exercise. Once you hit the top of the rep range on every set, go up 1.25 kg if you can. Log a weight the first time and from then on each exercise tells you the target.</div>' : ''}${list || '<div class="wk-sub">No exercises in this workout yet. Add some in Split.</div>'}</div>` : `<div class="wk-card"><div class="wk-h">Rest day</div><div class="wk-sub">Nothing on your split today. You can still start any workout below, and rest days never break your streak.</div></div>`}
     ${plan ? wkLastTimeHtml(plan) : ''}
     ${others.length ? `<div class="section-label">Do a different workout</div><div class="wk-chips">${others.map(p=>`<button type="button" class="chip" onclick="wkStart('${p.id}')">${escapeHtml(p.name)}</button>`).join('')}<button type="button" class="chip" onclick="wkStart(null)">Empty workout</button></div>` : ''}
     ${wkBodyCardHtml(true)}`;
