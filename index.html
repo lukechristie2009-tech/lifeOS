@@ -19657,7 +19657,7 @@ function holdConfirm(opt){
     #cgHoldTx{display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none}
     #cgHoldTx b{font-size:44px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
     #cgHoldTx small{font-size:13px;font-weight:500;opacity:.7}
-    #cgFreeBtn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:999px;font-size:15px;font-weight:600;padding:10px 18px}
+    #cgFreeBtn{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:999px;font-size:15px;font-weight:600;padding:10px 18px}
     #cgFreeNote{font-size:13px;opacity:.55}
     #cgHoldCancel{background:none;border:none;color:#fff;opacity:.7;font-size:16px;padding:10px 20px}
   </style>
@@ -19668,11 +19668,24 @@ function holdConfirm(opt){
   <button id="cgHoldCancel" type="button">Keep it on</button>`;
   document.body.appendChild(o);
   const fb = document.getElementById('cgFreeBtn');
-  if(fb) fb.onclick = ()=>{
-    if(!fb.dataset.arm){ fb.dataset.arm = '1'; fb.textContent = 'Tap again to use it (1 per week)'; return; }
-    const op = cgHold && cgHold.opt; state.cgFreeUnlock = {used: todayISO()}; saveState(); cgCloseHold();
-    try{ op && op.done && op.done(); }catch(e){}
-  };
+  if(fb){
+    /* hold 5 s to use it; it turns off every Claude guard switch at once (plus whatever this screen was for) */
+    let ft = 0;
+    const fStop = ()=>{ clearTimeout(ft); ft = 0; fb.textContent = '🔓 Hold to use this week\'s free unlock'; };
+    fb.textContent = '🔓 Hold to use this week\'s free unlock';
+    fb.addEventListener('pointerdown', e=>{ e.preventDefault(); try{ fb.setPointerCapture(e.pointerId); }catch(_){} if(ft) return;
+      fb.textContent = 'Keep holding';
+      ft = setTimeout(()=>{ ft = 0;
+        const op = cgHold && cgHold.opt; state.cgFreeUnlock = {used: todayISO()};
+        const g = cgGet(); Object.keys(g).forEach(k=>{ g[k] = false; }); state.claudeGuard = g;
+        saveState(); cgCloseHold();
+        try{ op && op.done && op.done(); }catch(e){}
+        render(); toast('Free unlock used: all Claude guard switches are off');
+      }, FU_HOLD_MS);
+    });
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=> fb.addEventListener(ev, ()=>{ if(ft) fStop(); }));
+    fb.addEventListener('contextmenu', e=> e.preventDefault());
+  }
   cgHold = {opt, start:0, raf:0};
   cgPaint(0);
   const b = document.getElementById('cgHoldBtn');
@@ -19692,6 +19705,7 @@ function holdConfirm(opt){
   document.addEventListener('visibilitychange', cgHold.vis);
 }
 /* one free unlock a week (Mon–Sun): skips the hold on any guard or nag switch */
+const FU_HOLD_MS = 5000;
 function fuAvail(){ const u = state && state.cgFreeUnlock && state.cgFreeUnlock.used; return !u || mondayOfRp(u) !== mondayOfRp(todayISO()); }
 function cgPaint(el){
   const t = document.getElementById('cgHoldTx'); if(t) t.textContent = el ? 'Keep holding' : 'Hold';
