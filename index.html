@@ -19544,7 +19544,7 @@ function rpDelete(id){
    Lock: the database refuses any tick, review, check-in or workout log written by Claude.
    Flag: if Claude ticks something anyway (lock off), it's marked 🤖 and earns no XP,
    pet cash, streak or heat-map credit. Unticking clears the mark.
-   Turning either on is instant; turning one off takes a 2-minute continuous hold. */
+   Turning either on is instant; turning one off takes a 2-minute continuous hold (or the weekly free unlock). */
 const CG_HOLD_MS = 120000;
 function cgGet(){ const g = (state && state.claudeGuard) || {}; return {lock: g.lock===true, flag: g.flag===true, scope: g.scope===true, routine: g.routine===true}; }
 const CG_OFF_MSG = {lock:'Claude can tick things for you again', flag:'Claude ticks count like yours again', scope:'Claude can change anything again', routine:'Claude can tick your routine and write reviews again'};
@@ -19657,13 +19657,22 @@ function holdConfirm(opt){
     #cgHoldTx{display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none}
     #cgHoldTx b{font-size:44px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
     #cgHoldTx small{font-size:13px;font-weight:500;opacity:.7}
+    #cgFreeBtn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:999px;font-size:15px;font-weight:600;padding:10px 18px}
+    #cgFreeNote{font-size:13px;opacity:.55}
     #cgHoldCancel{background:none;border:none;color:#fff;opacity:.7;font-size:16px;padding:10px 20px}
   </style>
   <h3>${escapeHtml(opt.title||'Are you sure?')}</h3>
   <p>Hold the button until it turns off. If you let go, it starts again.</p>
   <button id="cgHoldBtn" type="button"><span id="cgHoldTx">Hold</span></button>
+  ${fuAvail() ? '<button id="cgFreeBtn" type="button">🔓 Use this week\'s free unlock</button>' : '<div id="cgFreeNote">Free unlock used this week. Next one on Monday</div>'}
   <button id="cgHoldCancel" type="button">Keep it on</button>`;
   document.body.appendChild(o);
+  const fb = document.getElementById('cgFreeBtn');
+  if(fb) fb.onclick = ()=>{
+    if(!fb.dataset.arm){ fb.dataset.arm = '1'; fb.textContent = 'Tap again to use it (1 per week)'; return; }
+    const op = cgHold && cgHold.opt; state.cgFreeUnlock = {used: todayISO()}; saveState(); cgCloseHold();
+    try{ op && op.done && op.done(); }catch(e){}
+  };
   cgHold = {opt, start:0, raf:0};
   cgPaint(0);
   const b = document.getElementById('cgHoldBtn');
@@ -19682,6 +19691,8 @@ function holdConfirm(opt){
   cgHold.vis = ()=>{ if(document.hidden) reset(); };
   document.addEventListener('visibilitychange', cgHold.vis);
 }
+/* one free unlock a week (Mon–Sun): skips the hold on any guard or nag switch */
+function fuAvail(){ const u = state && state.cgFreeUnlock && state.cgFreeUnlock.used; return !u || mondayOfRp(u) !== mondayOfRp(todayISO()); }
 function cgPaint(el){
   const t = document.getElementById('cgHoldTx'); if(t) t.textContent = el ? 'Keep holding' : 'Hold';
 }
