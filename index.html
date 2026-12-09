@@ -19546,9 +19546,9 @@ function rpDelete(id){
    pet cash, streak or heat-map credit. Unticking clears the mark.
    Turning either on is instant; turning one off takes a 2-minute continuous hold. */
 const CG_HOLD_MS = 120000;
-function cgGet(){ const g = (state && state.claudeGuard) || {}; return {lock: g.lock===true, flag: g.flag===true, scope: g.scope===true}; }
-const CG_OFF_MSG = {lock:'Claude can tick things for you again', flag:'Claude ticks count like yours again', scope:'Claude can change anything again'};
-const CG_ON_MSG = {lock:'Claude is locked out of ticking', flag:'Claude ticks will be flagged', scope:'Claude is limited to structure and focuses'};
+function cgGet(){ const g = (state && state.claudeGuard) || {}; return {lock: g.lock===true, flag: g.flag===true, scope: g.scope===true, routine: g.routine===true}; }
+const CG_OFF_MSG = {lock:'Claude can tick things for you again', flag:'Claude ticks count like yours again', scope:'Claude can change anything again', routine:'Claude can tick your routine and write reviews again'};
+const CG_ON_MSG = {lock:'Claude is locked out of ticking', flag:'Claude ticks will be flagged', scope:'Claude is limited to structure and focuses', routine:'Claude can\'t tick your routine or write reviews'};
 function cgSet(which, on){ const g = cgGet(); g[which] = !!on; state.claudeGuard = g; saveState(); render(); }
 function cgToggle(which){
   if(!cgGet()[which]){ cgSet(which, true); toast(CG_ON_MSG[which]); return; }
@@ -19565,6 +19565,9 @@ function cgSweep(){
 function cgSettingHtml(){
   const g = cgGet();
   return `<div class="section-label">Claude guard</div><div class="card">
+    ${setToggleRow('Lock Claude out of routine and review only', g.routine
+      ? 'On. Claude can\'t tick routine tasks or write daily reviews and check-ins. Everything else still works. Turning off takes a long hold'
+      : 'Off. Use this instead of the full lock so Claude can still help with everything else', g.routine, "cgToggle('routine')")}
     ${setToggleRow('Lock Claude out of ticking', g.lock
       ? 'On. Claude can\'t tick tasks or write reviews, check-ins or workout logs. Turning off takes a long hold'
       : 'Off. Claude can tick things for you', g.lock, "cgToggle('lock')")}
@@ -19638,7 +19641,7 @@ function nagSettingHtml(){
 
 let cgHold = null;
 function cgAskOff(which){
-  const name = {lock:'the Claude lock', flag:'Claude flagging', scope:'the structure-only limit'}[which] || 'this';
+  const name = {lock:'the Claude lock', flag:'Claude flagging', scope:'the structure-only limit', routine:'the routine and review lock'}[which] || 'this';
   holdConfirm({title:'Turn off '+name+'?', ms:CG_HOLD_MS, done:()=>{ cgSet(which, false); toast(CG_OFF_MSG[which]); }});
 }
 function holdConfirm(opt){
