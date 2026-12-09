@@ -19566,16 +19566,16 @@ function cgSettingHtml(){
   const g = cgGet();
   return `<div class="section-label">Claude guard</div><div class="card">
     ${setToggleRow('Lock Claude out of routine and review only', g.routine
-      ? 'On. Claude can\'t tick routine tasks or write daily reviews and check-ins. Everything else still works. Turning off takes a 2-minute hold'
+      ? 'On. Claude can\'t tick routine tasks or write daily reviews and check-ins. Everything else still works. Turning off takes a long hold'
       : 'Off. Use this instead of the full lock so Claude can still help with everything else', g.routine, "cgToggle('routine')")}
     ${setToggleRow('Lock Claude out of ticking', g.lock
-      ? 'On. Claude can\'t tick tasks or write reviews, check-ins or workout logs. Turning off takes a 2-minute hold'
+      ? 'On. Claude can\'t tick tasks or write reviews, check-ins or workout logs. Turning off takes a long hold'
       : 'Off. Claude can tick things for you', g.lock, "cgToggle('lock')")}
     ${setToggleRow('Flag anything Claude ticks', g.flag
-      ? 'On. Claude ticks show 🤖 and don\'t count for XP, pet cash, streak or heat map. Turning off takes a 2-minute hold'
+      ? 'On. Claude ticks show 🤖 and don\'t count for XP, pet cash, streak or heat map. Turning off takes a long hold'
       : 'Off. Claude ticks count like yours', g.flag, "cgToggle('flag')")}
     ${setToggleRow('Limit Claude to structure', g.scope
-      ? 'On. Claude can only change your focuses, routines, schedule, roadmaps, goals, skills and workout setup. No reminders, notes, lists or ticks. Turning off takes a 2-minute hold'
+      ? 'On. Claude can only change your focuses, routines, schedule, roadmaps, goals, skills and workout setup. No reminders, notes, lists or ticks. Turning off takes a long hold'
       : 'Off. Claude can add and change anything', g.scope, "cgToggle('scope')")}
   </div>
   ${nagSettingHtml()}`;
@@ -19618,9 +19618,9 @@ function nagSettingHtml(){
   const n = nagGet();
   return `<div class="section-label">Nag until done</div><div class="card">
     ${setToggleRow('Spam me until my tasks are done', n.on
-      ? 'On. From the time below, a notification every 5 seconds until today\'s tasks are ticked. Not while LifeOS is open. Turning off takes a 2-minute hold'
+      ? 'On. From the time below, a notification every 5 seconds until today\'s tasks are ticked. Not while LifeOS is open. Turning off takes a long hold'
       : 'Off', n.on, 'nagToggle()')}
-    <div class="row"><div class="row-text"><div class="row-title">Starts at</div><div class="row-sub">Counts routine tasks due by then, untimed tasks and Today's List${n.on?'. Moving it later takes a 2-minute hold':''}</div></div>
+    <div class="row"><div class="row-text"><div class="row-title">Starts at</div><div class="row-sub">Counts routine tasks due by then, untimed tasks and Today's List${n.on?'. Moving it later takes a long hold':''}</div></div>
       <input type="time" value="${n.time}" onchange="nagTimeChange(this)" style="background:transparent;color:var(--text);border:none;font-size:17px"></div>
   </div>`;
 }
@@ -19660,8 +19660,8 @@ function holdConfirm(opt){
     #cgHoldCancel{background:none;border:none;color:#fff;opacity:.7;font-size:16px;padding:10px 20px}
   </style>
   <h3>${escapeHtml(opt.title||'Are you sure?')}</h3>
-  <p>Hold the button until the timer hits 0. If you let go, it starts again.</p>
-  <button id="cgHoldBtn" type="button"><svg id="cgHoldRing" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" stroke="rgba(255,255,255,.15)"/><circle id="cgHoldArc" cx="50" cy="50" r="46" stroke="#ff5a5a" stroke-linecap="round" stroke-dasharray="289.03" stroke-dashoffset="289.03"/></svg><span id="cgHoldTx"></span></button>
+  <p>Hold the button until it turns off. If you let go, it starts again.</p>
+  <button id="cgHoldBtn" type="button"><span id="cgHoldTx">Hold</span></button>
   <button id="cgHoldCancel" type="button">Keep it on</button>`;
   document.body.appendChild(o);
   cgHold = {opt, start:0, raf:0};
@@ -19683,10 +19683,7 @@ function holdConfirm(opt){
   document.addEventListener('visibilitychange', cgHold.vis);
 }
 function cgPaint(el){
-  const ms = (cgHold && cgHold.opt && cgHold.opt.ms) || CG_HOLD_MS;
-  const left = Math.max(0, Math.ceil((ms - el)/1000));
-  const t = document.getElementById('cgHoldTx'); if(t) t.innerHTML = '<b>'+left+'s</b><small>'+(el ? 'Keep holding' : 'Hold')+'</small>';
-  const a = document.getElementById('cgHoldArc'); if(a) a.style.strokeDashoffset = String(289.03 * (1 - Math.min(1, el/ms)));
+  const t = document.getElementById('cgHoldTx'); if(t) t.textContent = el ? 'Keep holding' : 'Hold';
 }
 function cgCloseHold(){
   if(cgHold){ cancelAnimationFrame(cgHold.raf); if(cgHold.vis) document.removeEventListener('visibilitychange', cgHold.vis); }
