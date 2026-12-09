@@ -579,7 +579,7 @@ input,textarea,select{font-family:inherit;}
 /* ---------- swipe feedback (all designs) ---------- */
 [data-swipe]{transition:transform .22s cubic-bezier(.2,.8,.2,1),background-color .15s;touch-action:pan-y;}
 [data-swipe].swiping{transition:none;}
-.swipe-hint-right{background-image:linear-gradient(90deg,rgba(52,199,89,.28),transparent 70%) !important;}
+.swipe-hint-right{background-image:linear-gradient(90deg,rgba(52,199,89,.28),transparent 70%) !important;} [data-swipe-del].swipe-hint-right{background-image:linear-gradient(90deg,rgba(255,59,48,.35),transparent 70%) !important;}
 .swipe-hint-left{background-image:linear-gradient(270deg,var(--accent-soft),transparent 70%) !important;}
 
 /* ---------- undo toast ---------- */
@@ -13464,7 +13464,7 @@ function schedRowHtml(e,date){
   }
   if(e.plan){
     const tl = schedValidTime(it.time) ? fmtClockTime(it.time) : '';
-    return `<div class="cs-row ${e.track} planned" onclick="openPlanSheet('${e.plan.id}')">
+    return `<div class="cs-row ${e.track} planned" ${schedMode==='day'?`data-swipe data-swipe-del data-swipe-right="schedAskDeletePlan('${e.plan.id}','${date}')"`:''} onclick="openPlanSheet('${e.plan.id}')">
       <div class="cs-time">${escapeHtml(tl)}</div><i class="cs-bar2"></i>
       <div class="cs-main"><div class="cs-ttl">${escapeHtml(plainTitle(it.title))}</div><div class="cs-meta">${e.track==='ecom'?'<span class="pill purple">Ecom</span>':'<span class="pill blue">Life</span>'}<span class="pill gray">Planned${e.plan.repeat&&e.plan.repeat!=='none'?' · '+PLAN_REPEATS[e.plan.repeat]:''}</span>${e.plan.note?'<span class="pill gray">Note</span>':''}</div></div>
     </div>`;
@@ -13475,7 +13475,7 @@ function schedRowHtml(e,date){
   const flags = [ e.track==='ecom' ? '<span class="pill purple">Ecom</span>' : '<span class="pill blue">Life</span>',
     (it.note&&String(it.note).trim()) ? '<span class="pill gray">Note</span>' : '',
     isCl ? `<span class="pill gray">${(it.checklist||[]).filter(x=>x.done).length}/${(it.checklist||[]).length}</span>` : '' ].join('');
-  return `<div class="cs-row ${e.track} ${done?'done':''}" data-drag="${e.track}|${e.focusId}|${it.id}" onclick="openTaskEdit(${a})">
+  return `<div class="cs-row ${e.track} ${done?'done':''}" data-drag="${e.track}|${e.focusId}|${it.id}" ${schedMode==='day'?`data-swipe data-swipe-del data-swipe-right="schedAskDelete(${a})"`:''} onclick="openTaskEdit(${a})">
     <div class="cs-time">${escapeHtml(tl)}</div><i class="cs-bar2"></i>
     <div class="cs-main"><div class="cs-ttl">${escapeHtml(plainTitle(it.title))}</div><div class="cs-meta">${flags}</div></div>
     <button type="button" class="cs-check ${done?'on':''}" aria-label="${done?'Completed. Tap to undo':'Mark complete'}" onclick="event.stopPropagation();${ck}">${done?CS_CHECK:''}</button>
@@ -13732,6 +13732,21 @@ function schedDragDone(keys, movedKey, grp){
   const r = dragRetime(seq.filter(Boolean), movedItem);
   saveState(); render();
   toast(r ? plainTitle(movedItem.title||'')+' moved to '+fmtClockTime(r.now) : 'Moved');
+}
+/* Swipe right on a Schedule task: asks first, then deletes it from that day. */
+async function schedAskDelete(focusId, date, itemId){
+  const it = findFocusItem(focusId, date, itemId); if(!it) return;
+  const ok = await uiConfirm('"'+plainTitle(it.title||'This task')+'" will be removed from this day.', {title:'Are you sure you want to delete?', ok:'Yes, delete', cancel:'No'});
+  if(ok) removeTaskFromDay(focusId, date, itemId);
+}
+async function schedAskDeletePlan(id, date){
+  const p = (state.schedPlans||[]).find(x=>x.id===id); if(!p) return;
+  const rep = p.repeat && p.repeat!=='none';
+  const ok = await uiConfirm('"'+plainTitle(p.title||'This task')+'"'+(rep?' will be skipped on this day. Other repeats stay.':' will be deleted.'), {title:'Are you sure you want to delete?', ok:'Yes, delete', cancel:'No'});
+  if(!ok) return;
+  snap();
+  if(rep){ p.skip = p.skip||{}; p.skip[date] = true; } else state.schedPlans = state.schedPlans.filter(x=>x.id!==id);
+  saveState(); render(); undoToast('Deleted');
 }
 function schedSetView(v){ schedView=v; renderFocus(); }
 function schedSetMode(m){ schedMode=m; renderFocus(); }
