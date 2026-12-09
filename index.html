@@ -5739,10 +5739,11 @@ function openReqEditor(refId){
 function renderReqEditor(){
   const D = reqDraft; if(!D) return;
   const typeSel = (r,i)=>`<select class="re-type" aria-label="Requirement type" onchange="reqDraftType(${i},this.value)">${REQ_TYPES.map(t=>`<option value="${t.id}" ${t.id===r.type?'selected':''}>${t.name}</option>`).join('')}</select>`;
+  const avg = (r,i)=>`<div class="re-row"><label>Usual</label><input type="${r.type==='time'?'time':'number'}" ${r.type==='time'?'':'inputmode="decimal" min="0" step="any"'} value="${escapeHtml(String(r.avg??''))}" placeholder="Same as goal" oninput="reqDraft.list[${i}].avg=this.value===''?'':(${r.type==='time'?'this.value':'Number(this.value)||\'\''})"></div><div class="re-note">Your usual ${r.type==='time'?'time':'amount'}. Ticking the whole task fills this in instead of the goal.</div>`;
   const goal = (r,i)=>{
-    if(r.type==='number') return `<div class="re-row"><label>Goal</label><input type="number" inputmode="decimal" min="0" step="any" value="${escapeHtml(String(r.target??''))}" oninput="reqDraft.list[${i}].target=Number(this.value)||0"><input class="re-unit" type="text" value="${escapeHtml(r.unit||'')}" placeholder="unit" aria-label="Unit" oninput="reqDraft.list[${i}].unit=this.value.trim()"></div>`;
-    if(r.type==='time') return `<div class="re-row"><label>No later than</label><input type="time" value="${escapeHtml(r.target||'')}" oninput="reqDraft.list[${i}].target=this.value"></div>`;
-    if(r.type==='timer') return `<div class="re-row"><label>Minutes</label><input type="number" inputmode="numeric" min="1" value="${escapeHtml(String(r.target??''))}" oninput="reqDraft.list[${i}].target=Math.max(0,parseInt(this.value,10)||0)"></div>`;
+    if(r.type==='number') return `<div class="re-row"><label>Goal</label><input type="number" inputmode="decimal" min="0" step="any" value="${escapeHtml(String(r.target??''))}" oninput="reqDraft.list[${i}].target=Number(this.value)||0"><input class="re-unit" type="text" value="${escapeHtml(r.unit||'')}" placeholder="unit" aria-label="Unit" oninput="reqDraft.list[${i}].unit=this.value.trim()"></div>`+avg(r,i);
+    if(r.type==='time') return `<div class="re-row"><label>No later than</label><input type="time" value="${escapeHtml(r.target||'')}" oninput="reqDraft.list[${i}].target=this.value"></div>`+avg(r,i);
+    if(r.type==='timer') return `<div class="re-row"><label>Minutes</label><input type="number" inputmode="numeric" min="1" value="${escapeHtml(String(r.target??''))}" oninput="reqDraft.list[${i}].target=Math.max(0,parseInt(this.value,10)||0)"></div>`+avg(r,i);
     if(r.type==='text') return `<div class="re-row"><label>Hint</label><input type="text" value="${escapeHtml(r.placeholder||'')}" placeholder="Shown in the empty box" oninput="reqDraft.list[${i}].placeholder=this.value"></div>`;
     if(r.type==='steps') return `<div class="re-note">Uses the task's checklist (add steps from its dropdown). With no steps that day it becomes a single tick.</div>`;
     return r.link==='snap' ? `<div class="re-note">Linked to Snap Fitness in your gym data.</div>` : '';
@@ -14741,14 +14742,15 @@ function ciAutoTickReqs(it, date){
       } else if(!(it.req && it.req[r.id])){ it.req = Object.assign({}, it.req||{}); it.req[r.id] = true; a.req.push(r.id); }
     } else if(r.type==='steps' && !taskSteps(it).length && !(it.req && it.req[r.id])){
       it.req = Object.assign({}, it.req||{}); it.req[r.id] = true; a.req.push(r.id);
-    } else if((r.type==='number' || r.type==='time') && r.target!=null && r.target!==''){
-      /* set it to the requirement itself, e.g. 1000 kcal or 06:30 */
+    } else if((r.type==='number' || r.type==='time') && ((r.target!=null && r.target!=='') || reqHasAvg(r))){
+      /* set it to your usual value if you've set one, otherwise the requirement itself, e.g. 1000 kcal or 06:30 */
       if(reqRowFor(r, it, date).ok) return;
+      const use = reqHasAvg(r) ? r.avg : r.target;
       const had = it.req && Object.prototype.hasOwnProperty.call(it.req, r.id);
       a.vals = a.vals || []; a.vals.push([r.id, had ? it.req[r.id] : null, had]);
-      it.req = Object.assign({}, it.req||{}); it.req[r.id] = r.type==='number' ? Number(r.target) : String(r.target);
+      it.req = Object.assign({}, it.req||{}); it.req[r.id] = r.type==='number' ? Number(use) : String(use);
     } else if(r.type==='timer'){
-      const goal = Number(r.target)||0, got = loggedMinutesFor(date, it.id);
+      const goal = Number(reqHasAvg(r) ? r.avg : r.target)||0, got = loggedMinutesFor(date, it.id);
       if(goal > got){
         if(!Array.isArray(state.timerLogs)) state.timerLogs = [];
         const id = 'ta'+Math.random().toString(36).slice(2,8), f = (function(){ const all = [].concat(state.lifeFocuses||[], state.ecommerceFocuses||[]); const hit = all.find(x=>(x.days||[]).some(d=>d.date===date && (d.items||[]).some(i=>i===it || i.id===it.id))); return hit ? hit.id : null; })();
@@ -14764,6 +14766,8 @@ function ciAutoTickReqs(it, date){
   });
   if(a.req.length || a.steps.length || a.ms.length || a.snap || (a.vals&&a.vals.length) || (a.timers&&a.timers.length)) it.ciAuto = a; else delete it.ciAuto;
 }
+/* "Usual" value per requirement: what ticking everything fills in instead of the target */
+function reqHasAvg(r){ return !!r && r.avg!=null && r.avg!=='' && !(r.type!=='time' && !(Number(r.avg)>0)); }
 function ciUndoAutoReqs(it, date){
   const a = it && it.ciAuto; if(!a) return;
   if(it.req) a.req.forEach(k=>{ delete it.req[k]; });
@@ -19737,12 +19741,33 @@ function taUndo(it, date){
   a.req = a.req||[]; a.steps = a.steps||[]; a.ms = a.ms||[];
   ciUndoAutoReqs(it, date);
 }
+function tickAllAskOn(){ return !!(state && state.tickAllAsk); }
+function tickAllAskToggle(){ state.tickAllAsk = !tickAllAskOn(); saveState(); render(); toast(tickAllAskOn() ? 'You\'ll be asked before everything ticks' : 'Ticking everything won\'t ask first'); }
+/* what ticking everything would do to this task, as readable lines (nothing is changed) */
+function taPreviewLines(it, d){
+  const had = it.ciAuto; let a = null, vals = {};
+  try{ taAuto(it, d); a = it.ciAuto ? JSON.parse(JSON.stringify(it.ciAuto)) : null; (a && a.vals || []).forEach(([k])=>{ vals[k] = it.req && it.req[k]; }); }
+  finally{ taUndo(it, d); if(had) it.ciAuto = had; }
+  if(!a) return [];
+  const out = [], reqs = taskReqList(it.refId), lab = id=>{ const r = reqs.find(x=>x.id===id); return r ? (r.label||'Done') : ''; };
+  (a.cl||[]).forEach(id=>{ const c=(it.checklist||[]).find(x=>x.id===id); if(c) out.push('✓ '+plainTitle(c.title||'')); });
+  (a.steps||[]).forEach(id=>{ const c=(it.subChecklist||[]).find(x=>x.id===id); if(c) out.push('✓ '+plainTitle(c.title||'')); });
+  (a.req||[]).forEach(id=>out.push('✓ '+lab(id)));
+  if(a.snap) out.push('✓ Snap Fitness check-in');
+  (a.vals||[]).forEach(([k])=>{ const r = reqs.find(x=>x.id===k); const v = vals[k]; out.push('✎ '+lab(k)+': '+(r && r.type==='time' ? fmtClockTime(v) : v+(r&&r.unit?' '+r.unit:''))); });
+  (a.timers||[]).forEach(()=>{ const r = reqs.find(x=>x.type==='timer'); out.push('⏱ Timer logged up to '+(r ? (reqHasAvg(r)?r.avg:r.target) : '')+' min'); });
+  if((a.ms||[]).length) out.push('✓ '+a.ms.length+' merged step'+(a.ms.length===1?'':'s'));
+  return out;
+}
 function tickAllSettingHtml(){
   return `<div class="section-label">Ticking tasks</div><div class="card">
     ${setToggleRow('Ticking a task ticks its steps', tickAllOn()
       ? 'On. Anywhere you tick a task, its steps and tick boxes tick too. Untick to undo'
       : 'Off. Ticking a task leaves its steps as they are', tickAllOn(), 'tickAllToggle()')}
-    <div class="row"><div class="row-sub">Times, calories and timers get set to their target. Written logs still need writing.</div></div>
+    ${setToggleRow('Ask “Have you actually done these?” first', tickAllAskOn()
+      ? 'On. Tapping the circle shows what will be ticked and filled in, and asks you to confirm'
+      : 'Off. Tapping the circle ticks everything straight away', tickAllAskOn(), 'tickAllAskToggle()')}
+    <div class="row"><div class="row-sub">Times, calories and timers get set to your usual value, or the target if you haven't set one. Set usual values in a task's Requirements. Written logs still need writing.</div></div>
   </div>`;
 }
 
@@ -19983,6 +20008,15 @@ function setDescribe(root){
         const it = tickAllOn() ? findFocusItem(f, d, i) : null;
         if(!it) return o.apply(this, arguments);
         if(!it.done){
+          if(tickAllAskOn() && !window.__taOk){
+            const lines = taPreviewLines(it, d);
+            if(lines.length){
+              const self = this, args = arguments;
+              uiConfirm(plainTitle(it.title||'This task')+'\n\n'+lines.join('\n'), {title:'Are you sure? Have you actually done these?', ok:'Yes, I did them', cancel:'Not yet', danger:false})
+                .then(ok=>{ if(!ok) return; window.__taOk = true; try{ toggleRoutineItem.apply(self, args); } finally{ window.__taOk = false; } });
+              return;
+            }
+          }
           taAuto(it, d);
           const r = o.apply(this, arguments);
           if(!it.done){ taUndo(it, d); saveState(); }  /* waiting on a question or blocked: put the steps back */
