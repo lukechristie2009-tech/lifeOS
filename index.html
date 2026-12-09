@@ -19545,7 +19545,7 @@ function rpDelete(id){
    Flag: if Claude ticks something anyway (lock off), it's marked 🤖 and earns no XP,
    pet cash, streak or heat-map credit. Unticking clears the mark.
    Turning either on is instant; turning one off takes a 2-minute continuous hold. */
-const CG_HOLD_MS = 19000;
+const CG_HOLD_MS = 120000;
 function cgGet(){ const g = (state && state.claudeGuard) || {}; return {lock: g.lock===true, flag: g.flag===true, scope: g.scope===true, routine: g.routine===true}; }
 const CG_OFF_MSG = {lock:'Claude can tick things for you again', flag:'Claude ticks count like yours again', scope:'Claude can change anything again', routine:'Claude can tick your routine and write reviews again'};
 const CG_ON_MSG = {lock:'Claude is locked out of ticking', flag:'Claude ticks will be flagged', scope:'Claude is limited to structure and focuses', routine:'Claude can\'t tick your routine or write reviews'};
@@ -19566,16 +19566,16 @@ function cgSettingHtml(){
   const g = cgGet();
   return `<div class="section-label">Claude guard</div><div class="card">
     ${setToggleRow('Lock Claude out of routine and review only', g.routine
-      ? 'On. Claude can\'t tick routine tasks or write daily reviews and check-ins. Everything else still works. Turning off takes a 19-second hold'
+      ? 'On. Claude can\'t tick routine tasks or write daily reviews and check-ins. Everything else still works. Turning off takes a 2-minute hold'
       : 'Off. Use this instead of the full lock so Claude can still help with everything else', g.routine, "cgToggle('routine')")}
     ${setToggleRow('Lock Claude out of ticking', g.lock
-      ? 'On. Claude can\'t tick tasks or write reviews, check-ins or workout logs. Turning off takes a 19-second hold'
+      ? 'On. Claude can\'t tick tasks or write reviews, check-ins or workout logs. Turning off takes a 2-minute hold'
       : 'Off. Claude can tick things for you', g.lock, "cgToggle('lock')")}
     ${setToggleRow('Flag anything Claude ticks', g.flag
-      ? 'On. Claude ticks show 🤖 and don\'t count for XP, pet cash, streak or heat map. Turning off takes a 19-second hold'
+      ? 'On. Claude ticks show 🤖 and don\'t count for XP, pet cash, streak or heat map. Turning off takes a 2-minute hold'
       : 'Off. Claude ticks count like yours', g.flag, "cgToggle('flag')")}
     ${setToggleRow('Limit Claude to structure', g.scope
-      ? 'On. Claude can only change your focuses, routines, schedule, roadmaps, goals, skills and workout setup. No reminders, notes, lists or ticks. Turning off takes a 19-second hold'
+      ? 'On. Claude can only change your focuses, routines, schedule, roadmaps, goals, skills and workout setup. No reminders, notes, lists or ticks. Turning off takes a 2-minute hold'
       : 'Off. Claude can add and change anything', g.scope, "cgToggle('scope')")}
   </div>
   ${nagSettingHtml()}`;
@@ -19600,7 +19600,7 @@ function cgUnstash(){
    ones, and Today's List) aren't ticked, the server sends a notification every
    5 seconds until they are. Not while LifeOS is open on screen. Turning it on is
    instant; turning it off, or moving the time later, takes a long hold. */
-const NAG_HOLD_MS = 19000;
+const NAG_HOLD_MS = 120000;
 function nagGet(){ const n = (state && state.nagCfg) || {}; return {on: n.on===true, time: /^\d{1,2}:\d{2}$/.test(n.time||'') ? n.time : '20:00'}; }
 function nagSet(patch){ state.nagCfg = Object.assign(nagGet(), patch); saveState(); render(); }
 function nagToggle(){
@@ -19618,9 +19618,9 @@ function nagSettingHtml(){
   const n = nagGet();
   return `<div class="section-label">Nag until done</div><div class="card">
     ${setToggleRow('Spam me until my tasks are done', n.on
-      ? 'On. From the time below, a notification every 5 seconds until today\'s tasks are ticked. Not while LifeOS is open. Turning off takes a 19-second hold'
+      ? 'On. From the time below, a notification every 5 seconds until today\'s tasks are ticked. Not while LifeOS is open. Turning off takes a 2-minute hold'
       : 'Off', n.on, 'nagToggle()')}
-    <div class="row"><div class="row-text"><div class="row-title">Starts at</div><div class="row-sub">Counts routine tasks due by then, untimed tasks and Today's List${n.on?'. Moving it later takes a 19-second hold':''}</div></div>
+    <div class="row"><div class="row-text"><div class="row-title">Starts at</div><div class="row-sub">Counts routine tasks due by then, untimed tasks and Today's List${n.on?'. Moving it later takes a 2-minute hold':''}</div></div>
       <input type="time" value="${n.time}" onchange="nagTimeChange(this)" style="background:transparent;color:var(--text);border:none;font-size:17px"></div>
   </div>`;
 }
