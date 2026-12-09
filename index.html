@@ -5522,7 +5522,28 @@ const TASK_REQ_DEFAULTS = {
   weekendhome:[{id:'log', type:'text', label:'What you got done', placeholder:'A line is enough'}]
 };
 function reqRules(){ return {enforce: !(state && state.routineRules && state.routineRules.enforce===false)}; }
+/* Classic routine: times always on, focus shown on the routine, no requirements (they're kept, just ignored). */
+function classicOn(){ return !!(state && state.classicRoutine); }
+function classicToggle(){ state.classicRoutine = !classicOn(); saveState(); render(); toast(classicOn() ? 'Classic routine on: times, focus, no requirements' : 'Classic routine off'); }
+function classicSettingHtml(){
+  return `<div class="card" style="margin-top:8px">${setToggleRow('Classic routine', classicOn()
+    ? 'On. Same look, but the routine always shows times, shows your Life Focus at the top and has no requirements. Tap the circle and it\'s ticked'
+    : 'Off. Tap to go back to the simple routine: times, Life Focus on the routine, no requirements', classicOn(), 'classicToggle()')}</div>`;
+}
+function classicFocusHtml(lf, ef){
+  if(!classicOn()) return '';
+  const t = todayISO();
+  const note = f=>{ const d = f && (f.days||[]).find(x=>x.date===t); return d && d.note ? String(d.note).trim() : ''; };
+  const cell = (k, f)=> f ? `<div class="cl-f"><span class="cl-k">${k}</span><b>${escapeHtml(f.name||'')}</b>${note(f)?`<span class="cl-n">${escapeHtml(note(f))}</span>`:''}</div>` : '';
+  const h = cell('Life Focus', lf) + cell('Ecommerce', ef);
+  return h ? `<div class="cl-focus">${h}</div>` : '';
+}
+(function(){ try{ const st = document.createElement('style'); st.textContent = '.cl-focus{display:grid;gap:8px;margin:0 0 12px}.cl-f{padding:12px 14px;border-radius:16px;background:var(--card,rgba(255,255,255,.06));border:1px solid var(--sep,rgba(128,128,128,.18));display:flex;flex-direction:column;gap:2px}.cl-k{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}.cl-f b{font-size:16px}.cl-n{font-size:14px;color:var(--text-2);line-height:1.35}'; document.head.appendChild(st); }catch(e){} })();
 function taskReqList(refId){
+  if(classicOn()) return [];
+  return taskReqListRaw(refId);
+}
+function taskReqListRaw(refId){
   const m = (state && state.taskReqs) || {};
   if(Array.isArray(m[refId])) return m[refId];
   return (TASK_REQ_DEFAULTS[refId]||[]).map(r=>Object.assign({},r));
@@ -5733,7 +5754,7 @@ function reqGoalText(r){
 }
 function openReqEditor(refId){
   if(!refId){ toast('This task can’t have requirements'); return; }
-  reqDraft = {refId, title: taskTitleFor(refId), list: taskReqList(refId).map(r=>Object.assign({},r)), strict: isStrictTask(refId)};
+  reqDraft = {refId, title: taskTitleFor(refId), list: taskReqListRaw(refId).map(r=>Object.assign({},r)), strict: isStrictTask(refId)};
   renderReqEditor();
 }
 function renderReqEditor(){
@@ -5814,7 +5835,7 @@ function openReqSettings(){
     <div class="sheet-header"><button class="sheet-btn" onclick="closeSheet()">Done</button><h2>Task requirements</h2><span></span></div>
     <div class="sheet-body">
       <div class="hint">What each task needs before it can be ticked off. Tap a task to change it.</div>
-      <div class="card">${cat.map(t=>{ const L = taskReqList(t.id); const need = L.filter(r=>!r.optional);
+      <div class="card">${cat.map(t=>{ const L = taskReqListRaw(t.id); const need = L.filter(r=>!r.optional);
         return `<div class="row" onclick="openReqEditor('${escapeHtml(t.id)}')"><span class="rs-ico">${taskIcon({refId:t.id})}</span><div class="row-text"><div class="row-title">${escapeHtml(t.title)}</div><div class="row-sub">${L.length ? escapeHtml(L.map(reqShortDef).join(', ')) : 'Nothing required'}</div></div><div class="chevron">›</div></div>`; }).join('')}</div>
     </div>`);
 }
@@ -5969,13 +5990,14 @@ function routineTile(it, lifeFocusId, ecomFocusId, date, isNext){
   const listDone = list.filter(x=>x.done).length;
   const skill = it.refId==='skilllearning' && it.skillId ? state.skills.find(sk=>sk.id===it.skillId) : null;
   const loggedMin = loggedMinutesFor(date, it.id);
-  const timeLabel = showRoutineTimes ? (it.time && /^\d/.test(it.time) ? fmtClockTime(it.time) : (it.displayText||'')) : '';
+  const timeLabel = (showRoutineTimes || classicOn()) ? (it.time && /^\d/.test(it.time) ? fmtClockTime(it.time) : (it.displayText||'')) : '';
   let sub = '';
   if(it.done) sub = skill ? skill.name : (loggedMin ? fmtMins(loggedMin) : 'Done');
   else if(st) sub = reqSummary(it,date);
   else if(isChecklist || list.length) sub = listDone+' of '+list.length;
   else if(skill) sub = skill.name;
   else if(loggedMin) sub = fmtMins(loggedMin)+' logged';
+  else if(classicOn()) sub = it.note ? String(it.note).trim().split('\n')[0].slice(0,60) : '';
   else if(editable) sub = 'Nothing required';
   if(!it.done && it.carriedFrom) sub = (sub? sub+', ' : '')+'from '+fmtDM(it.carriedFrom);
   const hasNote = !!(it.note && String(it.note).trim());
@@ -6253,8 +6275,9 @@ function renderDashboard(){
       <h2>Routine</h2>
       <button class="show-times-btn" onclick="setFocusMode(true)">Focus mode</button>
       <button class="show-times-btn bundle-btn" onclick="toggleBundleMode()">${bundleMode?'Cancel':'Bundle'}</button>
-      <button class="show-times-btn" onclick="toggleShowRoutineTimes()">${showRoutineTimes ? 'Hide times' : 'Show times'}</button>
+      ${classicOn() ? '' : `<button class="show-times-btn" onclick="toggleShowRoutineTimes()">${showRoutineTimes ? 'Hide times' : 'Show times'}</button>`}
     </div>
+    ${classicFocusHtml(lifeFocus, ecomFocus)}
     ${bundleMode ? `<div class="bundle-bar"><span>${bundleSel.size} selected</span><button type="button" onclick="bundleSelected()" ${bundleSel.size<2?'disabled':''}>Bundle</button><button type="button" class="ghost" onclick="toggleBundleMode()">Cancel</button></div>` : ''}
     <div id="todayRoutineCard">
       ${sections.map(s=>{
@@ -10292,6 +10315,7 @@ function renderSettingsPanel(){
   S.alerts = bfSettingsHtml();
   S.display = `
     <div class="card" style="margin-top:8px"><div class="row" onclick="toggleSimpleDesign()"><div class="row-text"><div class="row-title">Super Simple mode</div><div class="row-sub">${isSimpleDesign() ? 'On. Tap to go back to your previous design' : 'Off. Tap for a clean, colourful, one-column look'}</div></div><div class="chevron">›</div></div></div>
+    ${classicSettingHtml()}
     ${renderDesignPicker()}
     ${bgSettingsHtml()}
     ${diSettingsHtml()}
@@ -17558,7 +17582,7 @@ function wkSplitsInit(W){
     /* night shower: scrub full body with soap */
     try{
       if(!state.taskReqs || typeof state.taskReqs!=='object') state.taskReqs = {};
-      const rb = Array.isArray(state.taskReqs.readyforbed) ? state.taskReqs.readyforbed : taskReqList('readyforbed');
+      const rb = Array.isArray(state.taskReqs.readyforbed) ? state.taskReqs.readyforbed : taskReqListRaw('readyforbed');
       const sh = rb.find(r=>r.id==='2rly4bg1') || rb.find(r=>/shower/i.test(r.label||''));
       if(sh) sh.label = '🚿 Shower – scrub full body with soap';
       else rb.push({id:'showerscrub', type:'check', label:'🚿 Shower – scrub full body with soap'});
@@ -18762,7 +18786,7 @@ function wkMigrate2(){
   W.lockFrom = todayISO();
   /* Gym task requirement: today's workout has to be logged */
   if(!state.taskReqs || typeof state.taskReqs!=='object') state.taskReqs = {};
-  const g = Array.isArray(state.taskReqs.gym) ? state.taskReqs.gym : taskReqList('gym');
+  const g = Array.isArray(state.taskReqs.gym) ? state.taskReqs.gym : taskReqListRaw('gym');
   if(!g.some(r=>r.link==='workout')) g.unshift({id:'wklog', type:'check', link:'workout', label:"Today's workout logged"});
   state.taskReqs.gym = g;
   wkTrainedCache = null;
@@ -19323,7 +19347,7 @@ function rtOpenModeHtml(){
     + opt('both','Both','Tap opens the task, hold pops it up');
 }
 function rtInsideSettingHtml(){
-  return `<div class="section-label">Open routine tasks with</div><div class="card">${rtOpenModeHtml()}</div>
+  return `${classicSettingHtml()}<div class="section-label">Open routine tasks with</div><div class="card">${rtOpenModeHtml()}</div>
   <div class="section-label">Routine design</div><div class="card">
     ${setToggleRow('Dashboard tiles show task details', rtInsideOn() ? 'On. Routine tiles on the Dashboard list their note and steps' : 'Off. Dashboard tiles show the task name only', rtInsideOn(), 'rtToggleInside()')}
   </div>
