@@ -22934,4 +22934,42 @@ function dtDrop(o){
 })();
 </script>
 
+
+<style id="lifeos-dec11-rtr">
+html[data-rtr] .rs .rt,html[data-rtr] .rs .rt.next,html[data-rtr] .rs .rt.done,html[data-rtr] .rs .rt.open,
+html[data-rtr] .rs .rt-wide,html[data-rtr][data-design] .rs .rt,html[data-rtr][data-design] .rs .rt.open{border-radius:var(--rt-radius)!important;}
+html[data-rtr] .rs .rt-face{border-radius:inherit;}
+</style>
+<script id="lifeos-dec11">
+/* Dec 11: Settings > Display > "Routine card corners" — its own roundness for routine
+   tiles, separate from the general card corners (pill-shaped tiles clipped their text). */
+function rtrVal(){ const v = state && state.rtRadius; return (v===null || v===undefined || v==='') ? null : Math.max(0, Math.min(40, +v)); }
+function rtrApply(){
+  try{
+    const r = document.documentElement, v = rtrVal();
+    if(v===null){ r.removeAttribute('data-rtr'); r.style.removeProperty('--rt-radius'); }
+    else { r.setAttribute('data-rtr',''); r.style.setProperty('--rt-radius', v+'px'); }
+  }catch(e){ console.error('rtr', e); }
+}
+function rtrSet(v, live){
+  state.rtRadius = (v===null) ? null : Math.max(0, Math.min(40, +v));
+  rtrApply();
+  if(!live){ saveState(); if(typeof renderSettings==='function') renderSettings(); }
+}
+function rtrSettingsHtml(){
+  const v = rtrVal(), shown = v===null ? 40 : v;
+  return `<div class="section-label">Routine cards</div><div class="card">
+    <div class="row" style="flex-wrap:wrap"><div class="row-text"><div class="row-title">Routine card corners</div><div class="row-sub">${v===null ? 'Using your design\'s default. Slide to change' : 'Lower = squarer tiles, so less gets cut off'}</div></div><span class="row-value" id="rtrVal">${v===null ? 'Default' : v+'px'}</span>
+    <input type="range" class="set-range" min="0" max="40" step="1" value="${shown}" oninput="document.getElementById('rtrVal').textContent=this.value+'px';rtrSet(this.value,true)" onchange="rtrSet(this.value)" aria-label="Routine card corner roundness"></div>
+    <div class="row"><div class="chip-row">${[['Square',4],['Soft',12],['Round',20],['Extra round',32]].map(([l,n])=>`<button type="button" class="chip ${v===n?'active':''}" onclick="rtrSet(${n})">${l}</button>`).join('')}</div></div>
+    ${v!==null ? `<div class="row" style="cursor:pointer" onclick="rtrSet(null)"><div class="row-text row-title" style="color:var(--blue)">Reset to design default</div></div>` : ''}
+  </div>`;
+}
+(function(){
+  const _bg = bgSettingsHtml; bgSettingsHtml = function(){ return _bg.apply(this, arguments) + rtrSettingsHtml(); };
+  const _aa = applyAppearance; applyAppearance = function(){ const r = _aa.apply(this, arguments); rtrApply(); return r; };
+  try{ rtrApply(); }catch(e){}
+})();
+</script>
+
 </body></html>
