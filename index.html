@@ -22969,6 +22969,13 @@ function rtrSettingsHtml(){
   const _bg = bgSettingsHtml; bgSettingsHtml = function(){ return _bg.apply(this, arguments) + rtrSettingsHtml(); };
   const _aa = applyAppearance; applyAppearance = function(){ const r = _aa.apply(this, arguments); rtrApply(); return r; };
   try{ rtrApply(); }catch(e){}
+  /* A linked note shows at the top of the routine tile's dropdown */
+  const _td = tileDropdown;
+  tileDropdown = function(it){
+    const h = _td.apply(this, arguments);
+    try{ if(it && it.noteRef && typeof nrChip==='function'){ const chip = nrChip(it.noteRef, true); if(chip) return h.replace('<div class="rt-dd" onclick="event.stopPropagation()">', '<div class="rt-dd" onclick="event.stopPropagation()"><div style="padding:10px 12px 0">'+chip+'</div>'); } }catch(e){}
+    return h;
+  };
 })();
 </script>
 
