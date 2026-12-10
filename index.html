@@ -4834,7 +4834,7 @@ function renderActivitiesClassic(){
           card('changes','LifeOS changes', ch ? ch+' waiting' : 'None waiting'),
           card('plan','Sunday planning', lp ? 'Planned week of '+fmtDM(lp) : 'Not done yet', null, true)
         ]); })()}
-    ${(()=>{ const g = savingsPriority(); const t = g?savingsTotal(g):0; return grp('Savings',[ card('save','Savings jar', g? '★ '+escapeHtml(g.label)+(savingsState().goals.length>1?' (+'+(savingsState().goals.length-1)+' more)':'')+' · '+svMoney(t)+(g.target>0?' of '+money(g.target):'') : 'Start a savings goal', g&&g.target>0?Math.max(0,t)/g.target*100:null, true) ]); })()}
+    ${(()=>{ const g = savingsPriority(); const t = g?savingsTotal(g):0; return grp('Savings',[ card('save','Savings jar', g? '★ '+escapeHtml(g.label)+(savingsState().goals.length>1?' (+'+(savingsState().goals.length-1)+' more)':'')+' · '+svMoney(t)+(()=>{ const ps=savingsPlannedList(g).reduce((a,x)=>a+plSigned(x),0); return ps!==0?' → '+svMoney(t+ps)+' planned':''; })()+(g.target>0?' of '+money(g.target):'') : 'Start a savings goal', g&&g.target>0?Math.max(0,t)/g.target*100:null, true) ]); })()}
     ${grp('Life data',[
       card('data','School, Gym, Meals, Rugby','Reference data & editors',null,true)
     ])}
@@ -4923,8 +4923,13 @@ function openSavings(){
       <div style="text-align:center;font-weight:700;font-size:18px">${escapeHtml(g.label)}</div>
       <div style="text-align:center;margin:4px 0">${g.id===savingsPriority().id?'<span class="pill blue">★ Priority goal</span>':`<button class="chip" onclick="savingsSetPriority('${g.id}')">☆ Make priority</button>`}</div>
       ${jarSvg(g)}
-      <div style="text-align:center;font-size:22px;font-weight:800">${svMoney(saved)} ${g.target>0?`<span style="font-size:14px;font-weight:500;opacity:.7">of ${money(g.target)} · ${pct}%</span>`:'<span style="font-size:14px;font-weight:500;opacity:.7">total saved</span>'}</div>
-      ${planSum!==0?`<div class="row-sub" style="text-align:center">${planSum>0?'+ '+money(planSum)+' planned (lighter fill)':'− '+money(-planSum)+' planned to come out (red)'}</div>`:''}
+      ${(()=>{ const after = saved+planSum, pctA = g.target>0?Math.round(Math.max(0,after/g.target*100)):null;
+        const box = (lbl,val,sub,col)=>`<div style="flex:1;min-width:0;text-align:center;padding:10px 4px;border-radius:14px;background:rgba(127,127,127,.12)"><div style="font-size:11px;font-weight:600;opacity:.65;text-transform:uppercase;letter-spacing:.4px">${lbl}</div><div style="font-size:19px;font-weight:800;margin-top:2px;${col?'color:'+col:''}">${val}</div>${sub?`<div style="font-size:11px;opacity:.6;margin-top:1px">${sub}</div>`:''}</div>`;
+        return `<div style="display:flex;gap:6px;margin:6px 0 4px">
+          ${box('Right now', svMoney(saved), g.target>0?pct+'% of '+money(g.target):'total saved')}
+          ${box('Planned', planSum===0?money(0):(planSum>0?'+':'−')+money(Math.abs(planSum)), plan.length?plan.length+' upcoming':'nothing yet', planSum>0?'var(--blue)':planSum<0?'var(--red)':'')}
+          ${box('After planned', svMoney(after), pctA!==null?pctA+'% of '+money(g.target):'if all happen', planSum!==0?(planSum>0?'var(--blue)':'var(--red)'):'')}
+        </div>`; })()}
       <div class="row-sub" style="text-align:center;margin:6px 0 14px">${projTxt}</div>
 
       <div class="section-label" style="padding-left:0">Log money saved</div>
@@ -16618,7 +16623,7 @@ function actTiles(){
   const S = safe(()=>salesStats(), null);
   const lp = state.weeklyPlans ? Object.keys(state.weeklyPlans).sort().pop() : null;
   const ch = changesList().filter(c=>!c.done).length;
-  const sv = safe(()=>{ const g = savingsPriority(); return g ? escapeHtml(g.label)+' · '+svMoney(savingsTotal(g)) : 'Start a savings goal'; }, 'Savings goals');
+  const sv = safe(()=>{ const g = savingsPriority(); if(!g) return 'Start a savings goal'; const t=savingsTotal(g), ps=savingsPlannedList(g).reduce((a,x)=>a+plSigned(x),0); return escapeHtml(g.label)+' · '+svMoney(t)+(ps!==0?' → '+svMoney(t+ps)+' planned':''); }, 'Savings goals');
   return [
     {k:'timeline', size:'hero'},
     {k:'life',  size:'m', name:'Life Focus', stat: lf ? escapeHtml(lf.name)+left(lf) : 'None active'},
