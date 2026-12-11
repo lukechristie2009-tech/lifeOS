@@ -22977,6 +22977,77 @@ function rtrSettingsHtml(){
     return h;
   };
 })();
+/* ================================================================
+   11 Dec 2026: Today's List pop-up
+   Settings › Briefing & alerts › "Today's List pop-up". When on, every time
+   LifeOS is opened (or brought back to the front) today's list pops up with
+   whatever is still not done, until every item is ticked. Tick right in it.
+   ================================================================ */
+function tlpOn(){ return !!(state && state.tlPopupOn); }
+function tlpToggle(){ state.tlPopupOn = !tlpOn(); saveState(); render(); toast(tlpOn() ? "Today's List pops up until it's done" : "Today's List pop-up off"); if(tlpOn()) setTimeout(()=>tlpMaybeShow(true), 400); }
+function tlpItems(){
+  const l = state && state.todaysLists && state.todaysLists[todayISO()];
+  return l && Array.isArray(l.items) ? l.items.slice().sort((a,b)=>(a.order||0)-(b.order||0)) : [];
+}
+let tlpTries = 0;
+function tlpBusy(){
+  return document.hidden || document.getElementById('tlpBd') || document.getElementById('missedAlertBackdrop') || document.getElementById('pkBd') || document.getElementById('uiDialog') || document.getElementById('mjBd')
+    || (document.getElementById('sheetBackdrop')||{classList:{contains:()=>false}}).classList.contains('open')
+    || document.querySelector('#syncModal,.lifeos-alert-backdrop,.lifeos-missed,#bootSplash,.ls-modal.open,.sync-modal.open');
+}
+function tlpMaybeShow(force){
+  try{
+    if(typeof state==='undefined' || !state || !tlpOn() || document.hidden) return;
+    if(typeof activeDayOff==='function' && activeDayOff()) return;
+    const items = tlpItems();
+    if(!items.length || items.every(i=>i.done)) return;
+    if(document.getElementById('tlpBd')) return;
+    if(tlpBusy()){ if(tlpTries++ < 40) setTimeout(()=>tlpMaybeShow(force), 3000); return; }
+    tlpTries = 0;
+    document.body.insertAdjacentHTML('beforeend', `<div class="lifeos-alert-backdrop" id="tlpBd" onclick="if(event.target===this)tlpClose()"><div class="lifeos-alert-card" id="tlpCard"></div></div>`);
+    tlpPaint();
+  }catch(e){ console.error("today's list pop-up", e); }
+}
+function tlpPaint(){
+  const card = document.getElementById('tlpCard'); if(!card) return;
+  const items = tlpItems(), done = items.filter(i=>i.done).length, left = items.length - done;
+  if(!left){
+    card.innerHTML = `<div style="font-size:34px;margin:4px 0 6px">🎉</div><div class="lifeos-alert-title">Today's List done</div><div class="lifeos-alert-msg" style="margin-bottom:6px">It won't pop up again today.</div>`;
+    setTimeout(tlpClose, 1400); return;
+  }
+  const t = todayISO();
+  const rows = items.map(it=>`<div class="tlp-it ${it.done?'on':''}" onclick="tlpTick('${it.id}')"><span class="tlp-c">${it.done?'✓':''}</span><b>${it.kind==='reminder'?'🔔 ':''}${escapeHtml(it.title||'')}</b></div>`).join('');
+  card.innerHTML = `<div class="lifeos-alert-title">📋 Today's List</div>
+    <div class="lifeos-alert-msg" style="margin-bottom:10px">${left} still to do · ${done}/${items.length} done</div>
+    <div class="tlp-list">${rows}</div>
+    <div class="lifeos-alert-btns">
+      <button type="button" class="lifeos-alert-btn primary" onclick="tlpClose();gsGoTodaysList('${t}')">Open Today's List</button>
+      <button type="button" class="lifeos-alert-btn dismiss" onclick="tlpClose()">Later</button>
+    </div>`;
+}
+function tlpTick(id){ try{ toggleTlItemDone(todayISO(), id); }catch(e){ console.error(e); } tlpPaint(); }
+function tlpClose(){ const b = document.getElementById('tlpBd'); if(b) b.remove(); }
+(function(){
+  const css = document.createElement('style');
+  css.textContent = `.tlp-list{text-align:left;margin:4px 0 16px;display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+.tlp-it{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--card-2);cursor:pointer;}
+.tlp-it b{flex:1;min-width:0;font-size:15px;font-weight:600;}
+.tlp-it.on b{text-decoration:line-through;color:var(--text-3);}
+.tlp-c{width:22px;height:22px;flex:none;border-radius:50%;border:2px solid var(--text-3);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--accent-ink);}
+.tlp-it.on .tlp-c{background:var(--green,var(--accent));border-color:transparent;}`;
+  document.head.appendChild(css);
+  /* setting lives in Settings › Briefing & alerts */
+  const _bf = bfSettingsHtml;
+  bfSettingsHtml = function(){
+    return _bf.apply(this, arguments) + `<div class="section-label">Today's List</div><div class="card">
+      ${setToggleRow("Today's List pop-up", tlpOn() ? "On. Every time you open LifeOS, today's list pops up with what's left, until it's all ticked" : "Off. Today's List only shows where you open it", tlpOn(), 'tlpToggle()')}
+    </div>`;
+  };
+  let tries = 0;
+  const boot = ()=>{ if(typeof state==='undefined' || !state || !document.getElementById('pageWrap')){ if(++tries < 60) setTimeout(boot, 500); return; } setTimeout(tlpMaybeShow, 2200); };
+  boot();
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) setTimeout(tlpMaybeShow, 1200); else tlpClose(); });
+})();
 </script>
 
 </body></html>
