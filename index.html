@@ -23112,4 +23112,88 @@ function tlpClose(){ const b = document.getElementById('tlpBd'); if(b) b.remove(
 })();
 </script>
 
+<script id="lifeos-dec12">
+/* 12 Dec 2026
+   1) Same exercise = one exercise. History, suggestions and records were already
+      shared by name; now the "Last time" card shows each lift's latest numbers from
+      ANY day (e.g. Push B shows the 30 kg pushdown you did on Push A), and editing
+      sets/reps/rest on one day copies to the same exercise on the other days.
+   2) Saves the gym streak (workout.streakNow) so the 6 am gym notification can say
+      the same streak the Workout page shows. */
+(function(){
+  const same = (a, b)=> wkKey(a.name)===wkKey(b.name) && (a.kind||'reps')===(b.kind||'reps');
+  const KEYS = ['sets','lo','hi','rest','inc','step'];
+  function wkSyncSame(src){
+    let n = 0;
+    try{ (wkS().plans||[]).forEach(p=>(p.ex||[]).forEach(e=>{
+      if(e===src || !same(e, src) || e.kind==='amrap') return;
+      KEYS.forEach(k=>{ if(src[k]!==undefined && e[k]!==src[k]){ e[k] = src[k]; n++; } });
+      if(src.start && JSON.stringify(e.start)!==JSON.stringify(src.start)){ e.start = JSON.parse(JSON.stringify(src.start)); n++; }
+    })); }catch(err){}
+    return n;
+  }
+  window.wkSyncSame = wkSyncSame;
+  const _save = wkSavePlan;
+  wkSavePlan = function(){
+    const id = wkPlanEdit && wkPlanEdit.id;
+    const r = _save.apply(this, arguments);
+    try{ const p = wkPlan(id); if(p && !wkPlanEdit){ let n = 0; (p.ex||[]).forEach(e=>{ n += wkSyncSame(e); }); if(n){ saveState(); renderWorkout(); } } }catch(err){}
+    return r;
+  };
+  const _rem = wkRememberSets;
+  wkRememberSets = function(A, e){
+    const r = _rem.apply(this, arguments);
+    try{ if(r){ const p = wkPlan(A.planId), pe = p && (p.ex||[]).find(x=>x.id===e.exId); if(pe) wkSyncSame(pe); } }catch(err){}
+    return r;
+  };
+  /* "Last time" card: this day's exercises, each with its latest sets from any day */
+  wkLastTimeHtml = function(plan){
+    if(!plan) return '';
+    const s = wkLastOfPlan(plan);
+    const rows = (plan.ex||[]).map(pe=>{
+      const h = wkLast(wkKey(pe.name)); if(!h) return '';
+      const other = !s || h.s.id!==s.id;
+      const from = other ? `<div class="wk-ex-s">from ${escapeHtml(h.s.name)} · ${fmtDM(h.s.date)}</div>` : '';
+      return `<tr><td style="width:auto;white-space:normal;color:var(--text)">${escapeHtml(pe.name)}${from}</td><td>${h.sets.map(x=>escapeHtml(wkSetTxt(x, h.e.kind))+(x.pr?' 🏆':'')).join(', ')}${h.e.memo ? `<div class="wk-ex-s">📝 ${escapeHtml(h.e.memo)}</div>` : ''}</td></tr>`;
+    }).join('');
+    if(!rows) return '';
+    const S = s ? wkSessionStats(s) : null;
+    return `<div class="section-label">Last time${s ? ' · '+escapeHtml(DAY_NAMES[wkDow(s.date)])+' '+fmtDM(s.date) : ''}</div>
+      <div class="wk-card" ${s ? `onclick="wkOpenSession('${s.id}')" style="cursor:pointer"` : ''}>
+        <div class="wk-h">${escapeHtml(plan.name)}${S ? `<span>${S.dur ? wkDur(S.dur)+' · ' : ''}${S.sets} sets · ${S.vol.toLocaleString()} kg</span>` : ''}</div>
+        <div class="wk-sub" style="margin-bottom:6px">Each lift shows its latest numbers, whichever day you did it on.</div>
+        <table class="wk-tbl">${rows}</table>
+      </div>`;
+  };
+  /* gym streak for the push notification */
+  let t = null;
+  function keepStreak(){
+    try{
+      if(typeof state==='undefined' || !state) return;
+      const W = wkS(), d = todayISO(); wkTrainedCache = null;
+      const v = {date:d, n:wkStreak(), today:!!wkTrained(d)};
+      const o = W.streakNow || {};
+      if(o.date!==v.date || o.n!==v.n || o.today!==v.today){ W.streakNow = v; saveState(); }
+    }catch(err){}
+  }
+  const _r = render;
+  render = function(){ const out = _r.apply(this, arguments); clearTimeout(t); t = setTimeout(keepStreak, 1500); return out; };
+  try{
+    if(PN_VARS && PN_VARS.gym){
+      const g = PN_VARS.gym.vars.find(x=>x[0]==='gymstreak'); if(g) g[2] = '🔥 Your gym streak is 70 days. Today is Push A day. Don\'t end it now.';
+    }
+  }catch(err){}
+  /* one-off: line up same-named exercises across days now (first day's settings win) */
+  let tries = 0;
+  const boot = ()=>{
+    if(typeof state==='undefined' || !state){ if(++tries < 60) setTimeout(boot, 500); return; }
+    try{ const W = wkS(); if(!W.sameExDec12){ const seen = new Set();
+      (W.plans||[]).forEach(p=>(p.ex||[]).forEach(e=>{ const k = wkKey(e.name)+'|'+(e.kind||'reps'); if(seen.has(k)) return; seen.add(k); wkSyncSame(e); }));
+      W.sameExDec12 = true; saveState(); } }catch(err){}
+    keepStreak();
+  };
+  boot();
+})();
+</script>
+
 </body></html>

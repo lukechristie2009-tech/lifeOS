@@ -244,6 +244,17 @@ function gymStreak(ctx: Any, today: string) {
   }
   return n;
 }
+/* 12 Dec 2026: the app saves its own streak (workout.streakNow = {date, n, today})
+   every time it opens, counting rest days and ticked gym tasks the way the Workout
+   page does. Use that when it's fresh; fall back to counting logged sessions. */
+function gymStreakNow(ctx: Any, today: string) {
+  const c = ctx.workout?.streakNow;
+  if (c && c.date && Number.isFinite(Number(c.n))) {
+    if (c.date === today) return Math.max(0, Number(c.n) - (c.today ? 1 : 0));
+    if (c.date === addDays(today, -1)) return Number(c.n);
+  }
+  return gymStreak(ctx, today);
+}
 
 async function morningNote(userId: string, ctx: Any, now: Any): Promise<Note> {
   const plan = planFor(ctx, now.dow);
@@ -285,11 +296,11 @@ async function gymNote(userId: string, ctx: Any, now: Any): Promise<Note | null>
   if (!plan || !Array.isArray(plan.ex) || !plan.ex.length) return null;
   await loadLogs(userId, ctx);
   const t = targetsFor(ctx, plan, now.date, 4);
-  const n = gymStreak(ctx, now.date);
+  const n = gymStreakNow(ctx, now.date);
   const st = ctx.streakStart ? Math.max(0, daysBetween(ctx.streakStart, now.date)) : 0;
   const v: Record<string, string> = {
     day: DAYS[now.dow] || "", split: String(plan.name || ""), gymdays: String(n), count: String(plan.ex.length),
-    gymstreak: n ? `You've hit the gym ${n} day${n === 1 ? "" : "s"} in a row. Don't stop now.` : "Start a new gym streak today.",
+    gymstreak: n ? `🔥 Your gym streak is ${n} day${n === 1 ? "" : "s"}. Today is ${clean(plan.name)} day. Don't end it now.` : `Today is ${clean(plan.name)} day. Start a new gym streak.`,
     targets: t.length ? `Targets: ${t.join(", ")}.` : `${plan.ex.length} lifts. Log every set so next week has numbers to beat.`,
     lifts: plan.ex.map((e: Any) => clean(e.name)).join(", "),
     push: PUSH_LINES[(now.dow + Number(now.date.slice(8))) % PUSH_LINES.length],
