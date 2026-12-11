@@ -23196,4 +23196,35 @@ function tlpClose(){ const b = document.getElementById('tlpBd'); if(b) b.remove(
 })();
 </script>
 
+<script id="lifeos-dec12b">
+/* 12 Dec 2026: in a Life or Ecom Focus, today's day is highlighted with a
+   "Today" pill and the list scrolls to it when the focus opens. */
+(function(){
+  const css = document.createElement('style');
+  css.textContent = `.row.tile.fd-today{background:color-mix(in srgb, var(--accent, #0a84ff) 16%, transparent) !important;box-shadow:inset 0 0 0 1.5px var(--accent, #0a84ff);border-radius:14px}
+  .row.tile.fd-today .row-title{font-weight:700}
+  .fd-today-pill{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--accent, #0a84ff);color:#fff;vertical-align:middle}
+  .row.tile.fd-past{opacity:.6}`;
+  document.head.appendChild(css);
+  function mark(){
+    try{
+      const sh = document.getElementById('sheet'); if(!sh) return;
+      const t = todayISO(); let hit = null;
+      sh.querySelectorAll('.row.tile[onclick^="openFocusDayEditor("]').forEach(r=>{
+        const m = /'(\d{4}-\d{2}-\d{2})'\)/.exec(r.getAttribute('onclick')||''); if(!m) return;
+        if(m[1]===t){
+          hit = r; r.classList.add('fd-today');
+          const ti = r.querySelector('.row-title'); if(ti && !ti.querySelector('.fd-today-pill')) ti.insertAdjacentHTML('beforeend', '<span class="fd-today-pill">Today</span>');
+        } else if(m[1] < t) r.classList.add('fd-past');
+      });
+      if(hit) setTimeout(()=>{ try{ hit.scrollIntoView({block:'center'}); }catch(e){} }, 60);
+    }catch(e){}
+  }
+  ['openLifeFocusDetail','openEcomFocusDetail'].forEach(n=>{
+    const f = window[n]; if(typeof f!=='function') return;
+    window[n] = function(){ const r = f.apply(this, arguments); mark(); return r; };
+  });
+})();
+</script>
+
 </body></html>
