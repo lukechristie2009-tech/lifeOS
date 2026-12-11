@@ -4017,9 +4017,49 @@ function defaultAwardsState(){
   };
 }
 
+/* ---- Durable saving (Dec 12 fix) ----
+   Safari only gives a page ~5 MB of localStorage, and LifeOS data plus the
+   "undo last sync" copy had outgrown it, so saves were silently failing. The
+   sync bookkeeping (IndexedDB) kept moving on, and on the next reload the old
+   saved copy was pushed back up, deleting newer things. Now: if localStorage
+   is full, the save goes to IndexedDB instead, every save is time-stamped,
+   and loading picks whichever copy is newest. */
+const STATE_AT_KEY = 'lifeos-state-at';
+let __stIdbP = null, __stFailFlag = false;
+function stIdb(){
+  if(__stIdbP) return __stIdbP;
+  __stIdbP = new Promise((res,rej)=>{ try{ const r=indexedDB.open('lifeos-state',1); r.onupgradeneeded=()=>{ r.result.createObjectStore('kv'); }; r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); r.onblocked=()=>rej(new Error('blocked')); }catch(e){ rej(e); } });
+  return __stIdbP;
+}
+function stIdbOp(mode,fn){
+  return stIdb().then(d=>new Promise((res,rej)=>{ const tx=d.transaction('kv',mode); const st=tx.objectStore('kv'); let out; try{ out=fn(st); }catch(e){ rej(e); return; } tx.oncomplete=()=>res(out && out.result!==undefined ? out.result : undefined); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error); }));
+}
+function stSaveOk(){ window.__lifeosStateSaveFailed=false; if(__stFailFlag){ __stFailFlag=false; stIdbOp('readwrite',st=>st.delete('saveFailed')).catch(()=>{}); } }
+function persistStateDurable(obj){
+  const json = JSON.stringify(obj), at = Date.now();
+  const tryLS = ()=>{ localStorage.setItem(STORE_KEY, json); localStorage.setItem(STATE_AT_KEY, String(at)); };
+  try{ tryLS(); stSaveOk(); return Promise.resolve(true); }catch(e){}
+  try{ localStorage.removeItem('lifeos-undo-sync'); localStorage.removeItem('lifeos-state-before-embed'); }catch(e){}
+  try{ tryLS(); stSaveOk(); return Promise.resolve(true); }catch(e){}
+  return stIdbOp('readwrite',st=>st.put({at, json},'state')).then(()=>{ stSaveOk(); return true; }, err=>{
+    console.error('LifeOS save failed', err); window.__lifeosStateSaveFailed=true; __stFailFlag=true;
+    stIdbOp('readwrite',st=>st.put(true,'saveFailed')).catch(()=>{}); return false;
+  });
+}
+async function readStateDurable(){
+  let ls=null, lsAt=0; try{ ls=localStorage.getItem(STORE_KEY); lsAt=Number(localStorage.getItem(STATE_AT_KEY))||0; }catch(e){}
+  let rec=null, failed=false;
+  try{ rec = await stIdbOp('readonly',st=>st.get('state')); failed = !!(await stIdbOp('readonly',st=>st.get('saveFailed'))); }catch(e){}
+  let saved=ls, at=lsAt;
+  if(rec && rec.json && rec.at>lsAt){ saved=rec.json; at=rec.at; }
+  if(failed) __stFailFlag=true;
+  /* at===0: saved by an older version that didn't stamp saves, so it may be out of date */
+  window.__lifeosMaybeStale = !!saved && (at===0 || failed);
+  return saved;
+}
 async function loadState(){
   try{
-    let saved = localStorage.getItem(STORE_KEY);
+    let saved = await readStateDurable();
     /* Data built into this file: used on a brand-new device, and ALSO once when
        the file carries a newer built-in backup than this device has applied
        (that's how "save the app with my data" works). The device's previous
@@ -4205,9 +4245,7 @@ function saveState(){
   try{ cgSweep(); }catch(e){}
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async ()=>{
-    try{
-      localStorage.setItem(STORE_KEY, JSON.stringify(state));
-    }catch(e){ console.error('save failed', e); }
+    try{ persistStateDurable(state); }catch(e){ console.error('save failed', e); }
     try{ LifeSync.changed(); }catch(e){}
   }, 250);
 }
@@ -4216,7 +4254,7 @@ function saveState(){
 function flushSave(){
   if(!saveTimer || !state) return;
   clearTimeout(saveTimer); saveTimer = null;
-  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+  try{ persistStateDurable(state); }catch(e){}
   try{ LifeSync.changed(); }catch(e){}
 }
 window.addEventListener('pagehide', flushSave);
@@ -5141,7 +5179,7 @@ function resetDisciplineStreak(){
   if(disciplineStreakDays()>0) markStreakBreak(todayISO());
   state.disciplineStreakStart = todayISO();
   state.disciplineStreakResetAt = Date.now();
-  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+  try{ persistStateDurable(state); }catch(e){}
   try{ LifeSync.changed(); }catch(e){}
   closeSheet();
   render();
@@ -14151,29 +14189,51 @@ function ingest(r){ // one cloud row -> this device. returns true if local state
    Just before another device's changes are written into this device, a copy of
    this device's data is kept. Changes that arrive close together count as one
    sync, so the copy is from before the first of them. */
-const UNDO_KEY = 'lifeos-undo-sync';
+const UNDO_META_KEY = 'lifeos-undo-meta';
 function snapUndo(force){
   try{
-    const cur = JSON.parse(localStorage.getItem(UNDO_KEY)||'null');
-    if(!force && cur && Date.now()-cur.at < 120000 && cur.burst) { cur.last = Date.now(); localStorage.setItem(UNDO_KEY, JSON.stringify(cur)); return; }
-    localStorage.setItem(UNDO_KEY, JSON.stringify({at: Date.now(), last: Date.now(), burst: true, state}));
+    const cur = JSON.parse(localStorage.getItem(UNDO_META_KEY)||'null');
+    if(!force && cur && Date.now()-cur.at < 120000 && cur.burst) { cur.last = Date.now(); localStorage.setItem(UNDO_META_KEY, JSON.stringify(cur)); return; }
+    const json = JSON.stringify(state), at = Date.now();
+    dbOp('kv','readwrite',st=>st.put(json,'undo')).then(()=>{ try{ localStorage.setItem(UNDO_META_KEY, JSON.stringify({at, last: at, burst: true})); }catch(e){} }).catch(e=>console.warn('undo snapshot failed', e));
   }catch(e){ console.warn('undo snapshot failed', e); }
 }
-function undoInfo(){ try{ const u = JSON.parse(localStorage.getItem(UNDO_KEY)||'null'); return u && u.state ? {at: u.at} : null; }catch(e){ return null; } }
+function undoInfo(){ try{ const u = JSON.parse(localStorage.getItem(UNDO_META_KEY)||'null'); return u && u.at ? {at: u.at} : null; }catch(e){ return null; } }
 async function undoLastSync(){
-  let u = null; try{ u = JSON.parse(localStorage.getItem(UNDO_KEY)||'null'); }catch(e){}
-  if(!u || !u.state){ toast('Nothing to go back to yet on this '+deviceKind()); return; }
+  let u = null, snapState = null;
+  try{ u = JSON.parse(localStorage.getItem(UNDO_META_KEY)||'null'); const j = await dbOp('kv','readonly',st=>st.get('undo')); snapState = j ? JSON.parse(j) : null; }catch(e){}
+  if(!u || !snapState){ toast('Nothing to go back to yet on this '+deviceKind()); return; }
   const when = new Date(u.at).toLocaleString(undefined,{weekday:'short', hour:'numeric', minute:'2-digit'});
   const ok = await uiConfirm('This '+deviceKind()+' goes back to how it was just before the sync on '+when+'. Your '+otherKind()+' and the cloud are not touched. Auto sync turns off here so the old version is not sent anywhere until you choose.', {title:'Go back to before the last sync?', ok:'Go back', danger:false});
   if(!ok) return;
   try{ localStorage.setItem(PAUSE_KEY,'1'); }catch(e){}
   try{ await saveSafety('device-before-undo', state); }catch(e){}
-  try{ localStorage.removeItem(UNDO_KEY); }catch(e){}
-  state = u.state;
-  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+  try{ localStorage.removeItem(UNDO_META_KEY); await dbOp('kv','readwrite',st=>st.delete('undo')); }catch(e){}
+  state = snapState;
+  try{ await persistStateDurable(state); }catch(e){}
   try{ applyAppearance(); }catch(e){}
   setStatus('paused'); try{ render(); }catch(e){} refreshCard();
   toast('Back to before the last sync. Auto sync is off on this '+deviceKind());
+}
+/* If this device's saved copy is out of date (an old save failed), don't let it
+   overwrite or delete newer things in the cloud: put back what the cloud last
+   had for every row this copy disagrees with, before the first sync. */
+function repairStaleLocal(){
+  if(!window.__lifeosMaybeStale || !meta.init || !base.size) return 0;
+  window.__lifeosMaybeStale = false;
+  const local = explode(state); let fixed = 0;
+  const keys = [...base.keys()].sort((a,b)=>(a.endsWith('#~order')?1:0)-(b.endsWith('#~order')?1:0));
+  for(const key of keys){
+    const b = base.get(key); if(!b || b.s==='#replace') continue;
+    const cur = local.has(key) ? local.get(key) : ABSENT;
+    try{
+      if(b.del){ if(cur!==ABSENT && !key.endsWith('#~order')){ applyRow(key, ABSENT); fixed++; } continue; }
+      if(b.s==null) continue;
+      if(cur===ABSENT || canon(cur)!==b.s){ applyRow(key, JSON.parse(b.s)); fixed++; }
+    }catch(e){ console.warn('repair failed', key, e); }
+  }
+  if(fixed){ console.warn('LifeOS: refreshed '+fixed+' out-of-date items from the cloud copy'); persistState(); try{ render(); }catch(e){} }
+  return fixed;
 }
 function applyPending(){
   if(!pending.size){ if(pullMax){ advanceCursor(pullMax); pullMax=null; } return false; }
@@ -14188,7 +14248,7 @@ function applyPending(){
   return changed;
 }
 function advanceCursor(ts){ if(!meta.cursor || ts>normTs(meta.cursor)){ meta.cursor=ts; } }
-function persistState(){ try{ localStorage.setItem(STORE_KEY,JSON.stringify(state)); }catch(e){} }
+function persistState(){ try{ persistStateDurable(state); }catch(e){} }
 
 /* ---------- push (this device -> cloud) ---------- */
 async function pushAll(){
@@ -14275,7 +14335,7 @@ async function adoptCloud(rows){
   base=new Map(); baseDirty.clear();
   rows.forEach(r=>{ if(r.deleted||!r.value||!('v' in r.value)){ setBase(r.key,{rev:r.rev,s:null,del:true}); } else { vals.set(r.key,r.value.v); setBase(r.key,{rev:r.rev,s:canon(r.value.v),del:false}); } });
   const next=implode(vals);
-  try{ localStorage.setItem(STORE_KEY,JSON.stringify(next)); }catch(e){}
+  try{ await persistStateDurable(next); }catch(e){}
   pending.clear();
   await loadState();                               // re-runs the app's normal load/migration + render
   try{ applyAppearance(); }catch(e){}
@@ -14544,6 +14604,8 @@ async function init(){
   if(window.__lifeSyncInit) return; window.__lifeSyncInit=true;
   document.addEventListener('input',()=>{ lastInput=Date.now(); },true);
   await loadPersist();
+  try{ localStorage.removeItem('lifeos-undo-sync'); }catch(e){}   // old full-size undo copy (now kept in IndexedDB)
+  try{ repairStaleLocal(); }catch(e){ console.warn(e); }
   session=getStoredSession();
   if(await handleRecoveryLink()){ /* reset-password link opened */ }
   else if(session){ started=true; setStatus('syncing'); setTimeout(()=>cycle(),400); }
@@ -14562,7 +14624,7 @@ async function init(){
 async function token(){ if(!session) return null; try{ if(session.expires_at-Date.now()/1000<90) await refreshSession(); }catch(e){} return session && session.access_token; }
 const api_ = {init, changed, cardHtml, token, get deviceId(){ return deviceId; }, get signedIn(){ return !!session; }, showLogin, syncNow, signOut, replaceCloud, toggleAuto, setAuto, syncFrom, isPaused, undoLastSync, _snapUndo: snapUndo, downloadSafety, changePassword, changeEmail, toggleEmbedLogin, embedLoginLiteral, forgotPassword,
   get status(){ return status; }, get detail(){ return statusDetail; }, get busy(){ return busy; },
-  _t:{explode, implode, merge3, mergeRow, canon, getRow, applyRow, base:()=>base, meta:()=>meta, pending:()=>pending, ABSENT}};
+  _t:{explode, implode, merge3, mergeRow, canon, getRow, applyRow, repairStaleLocal, base:()=>base, meta:()=>meta, pending:()=>pending, ABSENT}};
 window.LifeSync = api_;
 return api_;
 })();
