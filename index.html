@@ -23227,4 +23227,95 @@ function tlpClose(){ const b = document.getElementById('tlpBd'); if(b) b.remove(
 })();
 </script>
 
+<script id="lifeos-dec12c">
+/* 12 Dec 2026: "Easy days" for routine presets (on for Totaranui by default,
+   switchable per preset in Settings > Tick-off):
+   - an "I did all this" button under today's routine ticks every task, with its
+     steps and requirements filled the same way a tick-off does (Undo on the toast)
+   - the daily review becomes a rating + "How did today go?" + "What do I change
+     tomorrow?" (the full review is still one tap away) */
+(function(){
+  function easyMap(){ return (state.easyPresets && typeof state.easyPresets==='object') ? state.easyPresets : {}; }
+  function easyOnFor(pid){ const m = easyMap(); return m[pid]!=null ? !!m[pid] : pid==='totaranui'; }
+  function easyOnDate(ds){ try{ const p = profileForDate(ds); return !!p && easyOnFor(p.id); }catch(e){ return false; } }
+  window.easyOnDate = easyOnDate;
+  window.easyToggle = function(pid){
+    state.easyPresets = Object.assign({}, easyMap()); state.easyPresets[pid] = !easyOnFor(pid);
+    saveState(); render(); toast((state.easyPresets[pid] ? 'Easy days on for ' : 'Easy days off for ')+(((state.profiles||[]).find(p=>p.id===pid)||{}).label||pid));
+  };
+  /* ---- I did all this ---- */
+  window.easyDidAll = function(){
+    const t = todayISO(); snap(); let n = 0;
+    try{
+      getTodayRoutineEntries().forEach(e=>{
+        const it = e.item; if(!e.focusId || !it || it.done) return;
+        try{ ciAutoTickReqs(it, t); }catch(err){}
+        it.done = true; n++;
+        try{ const st = reqStatus(it, t); if(st && !st.met) it.forcedDone = true; else delete it.forcedDone; }catch(err){}
+      });
+    }catch(err){ console.error(err); }
+    if(!n){ toast('Everything is already ticked'); return; }
+    try{ wkTrainedCache = null; }catch(err){}
+    saveState(); render();
+    try{ celebrate(60, false); }catch(err){}
+    undoToast('Ticked '+n+' task'+(n===1?'':'s')+'. Nice day.');
+  };
+  const css = document.createElement('style');
+  css.textContent = `.easy-all{display:block;width:calc(100% - 2*var(--gap,16px));margin:14px auto 4px;padding:15px 16px;border:0;border-radius:16px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#30d158,#0a84ff);box-shadow:0 6px 20px rgba(10,132,255,.25);cursor:pointer}
+  .easy-all:active{transform:scale(.98)} .easy-sub{text-align:center;font-size:12px;color:var(--text-3);margin:0 0 6px}`;
+  document.head.appendChild(css);
+  const _rd = renderDashboard;
+  renderDashboard = function(){
+    const out = _rd.apply(this, arguments);
+    try{
+      const t = todayISO(), card = document.getElementById('todayRoutineCard');
+      if(card && easyOnDate(t) && !activeDayOff()){
+        const left = getTodayRoutineEntries().filter(e=>e.focusId && e.item && !e.item.done).length;
+        if(left){
+          const p = profileForDate(t);
+          card.insertAdjacentHTML('beforeend', `<button type="button" class="easy-all" onclick="easyDidAll()">✅ I did all this</button><div class="easy-sub">Ticks the ${left} task${left===1?'':'s'} left in your ${escapeHtml((p&&p.label)||'')} routine</div>`);
+        }
+      }
+    }catch(err){}
+    return out;
+  };
+  /* ---- quick review ---- */
+  const _open = openDailyReviewEditor;
+  openDailyReviewEditor = function(ds, full){
+    if(full || !easyOnDate(ds)) return _open.call(this, ds);
+    const rev = (state.dailyReviews||{})[ds] || {};
+    window.__drRating = rev.rating || 0;
+    const dt = new Date(ds+'T00:00:00');
+    openSheet(`
+      <div class="sheet-header"><button class="sheet-btn" onclick="closeSheet()">Cancel</button><h2>${dt.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</h2><button class="sheet-btn bold" onclick="easySaveReview('${ds}')">Save</button></div>
+      <div class="sheet-body">
+        <div class="section-label" style="padding-left:0">⭐ How was today?</div>
+        <div class="card" style="padding:16px;text-align:center">${starRatingHtml(window.__drRating)}</div>
+        <div class="field"><label>💬 How did today go?</label><input type="text" id="eqHow" placeholder="One line" value="${escapeHtml(rev.wentWell||'')}" enterkeyhint="next"></div>
+        <div class="field"><label>🔁 What do I change tomorrow?</label><input type="text" id="eqChange" placeholder="One line" value="${escapeHtml(rev.tomorrowFocus||'')}" enterkeyhint="done"></div>
+        <button type="button" class="btn-primary" style="width:100%;margin-top:6px" onclick="easySaveReview('${ds}')">Save review</button>
+        <button type="button" class="btn-secondary" style="width:100%;margin-top:10px" onclick="closeSheet();openDailyReviewEditor('${ds}', true)">Write the full review instead</button>
+      </div>`);
+  };
+  window.easySaveReview = function(ds){
+    const how = (document.getElementById('eqHow')||{value:''}).value.trim(), ch = (document.getElementById('eqChange')||{value:''}).value.trim();
+    if(!window.__drRating && !how && !ch){ toast('Give it a rating or a line first'); return; }
+    if(!state.dailyReviews || typeof state.dailyReviews!=='object') state.dailyReviews = {};
+    const prev = state.dailyReviews[ds] || {};
+    let summary = ''; try{ summary = buildDaySummary(ds).text; }catch(e){}
+    state.dailyReviews[ds] = Object.assign({}, prev, {wentWell:how, tomorrowFocus:ch, couldBeBetter:prev.couldBeBetter||'', biggestWin:prev.biggestWin||'', rating:window.__drRating||0, quick:true, summaryText:summary || prev.summaryText || '', rescheduledReminderIds: prev.rescheduledReminderIds||[], updatedAt:Date.now()});
+    saveState(); closeSheet(); render(); toast('Review saved');
+  };
+  /* ---- Settings > Tick-off ---- */
+  const _ci = ciSettingsHtml;
+  ciSettingsHtml = function(){
+    const ps = (state.profiles||[]);
+    return _ci.apply(this, arguments) + `<div class="section-label">Easy days</div><div class="card">
+      <div class="row"><div class="row-sub">For these routine presets, today's routine gets an "I did all this" button and the daily review is just a rating and two lines.</div></div>
+      ${ps.map(p=>setToggleRow(escapeHtml((p.icon?p.icon+' ':'')+(p.label||p.id)), easyOnFor(p.id) ? 'On' : 'Off', easyOnFor(p.id), `easyToggle('${p.id}')`)).join('')}
+    </div>`;
+  };
+})();
+</script>
+
 </body></html>
