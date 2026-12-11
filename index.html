@@ -23265,18 +23265,60 @@ function tlpClose(){ const b = document.getElementById('tlpBd'); if(b) b.remove(
   .easy-all:active{transform:scale(.98)} .easy-sub{text-align:center;font-size:12px;color:var(--text-3);margin:0 0 6px}`;
   document.head.appendChild(css);
   const _rd = renderDashboard;
+  /* the Easy-day tile: "I did all this" + the quick review, under today's routine */
+  function easyTileHtml(t){
+    const p = profileForDate(t);
+    const left = getTodayRoutineEntries().filter(e=>e.focusId && e.item && !e.item.done).length;
+    const rev = (state.dailyReviews||{})[t];
+    let h = '<div class="easy-tile">';
+    if(left) h += `<button type="button" class="easy-all" onclick="easyDidAll()">✅ I did all this</button><div class="easy-sub">Ticks the ${left} task${left===1?'':'s'} left in your ${escapeHtml((p&&p.label)||'')} routine</div>`;
+    else h += `<div class="easy-done">✅ Routine done</div>`;
+    if(rev && (rev.rating || rev.wentWell || rev.tomorrowFocus) && !window.__eqEdit){
+      h += `<div class="easy-rv" onclick="window.__eqEdit=true;render()"><div class="easy-rv-h">⭐ ${rev.rating||'–'}/10 · Today's review</div>${rev.wentWell?`<div>💬 ${escapeHtml(rev.wentWell)}</div>`:''}${rev.tomorrowFocus?`<div>🔁 ${escapeHtml(rev.tomorrowFocus)}</div>`:''}<div class="easy-sub" style="margin:6px 0 0">Tap to edit</div></div>`;
+    } else {
+      const r = window.__eqRate!=null ? window.__eqRate : ((rev&&rev.rating)||0);
+      let stars = ''; for(let i=1;i<=10;i++) stars += `<span class="eq-star ${i<=r?'on':''}" data-v="${i}" onclick="easyRate(${i})">★</span>`;
+      h += `<div class="easy-rv-h" style="margin-top:12px">⭐ Quick review</div>
+        <div class="eq-stars" id="eqStars">${stars}</div>
+        <input type="text" class="eq-in" id="eqTileHow" placeholder="💬 How did today go?" value="${escapeHtml((rev&&rev.wentWell)||'')}" onclick="event.stopPropagation()">
+        <input type="text" class="eq-in" id="eqTileChange" placeholder="🔁 What do I change tomorrow?" value="${escapeHtml((rev&&rev.tomorrowFocus)||'')}" onclick="event.stopPropagation()">
+        <button type="button" class="eq-save" onclick="easySaveTile('${t}')">Save review</button>`;
+    }
+    return h + '</div>';
+  }
+  window.easyRate = function(v){ window.__eqRate = v; document.querySelectorAll('#eqStars .eq-star').forEach(el=>el.classList.toggle('on', Number(el.dataset.v)<=v)); };
+  window.easySaveTile = function(t){
+    const how = (document.getElementById('eqTileHow')||{value:''}).value.trim(), ch = (document.getElementById('eqTileChange')||{value:''}).value.trim();
+    const prevR = ((state.dailyReviews||{})[t]||{}).rating||0, r = window.__eqRate!=null ? window.__eqRate : prevR;
+    if(!r && !how && !ch){ toast('Give it a rating or a line first'); return; }
+    if(!state.dailyReviews || typeof state.dailyReviews!=='object') state.dailyReviews = {};
+    const prev = state.dailyReviews[t] || {}; let summary = ''; try{ summary = buildDaySummary(t).text; }catch(e){}
+    state.dailyReviews[t] = Object.assign({}, prev, {wentWell:how, tomorrowFocus:ch, couldBeBetter:prev.couldBeBetter||'', biggestWin:prev.biggestWin||'', rating:r, quick:true, summaryText:summary||prev.summaryText||'', rescheduledReminderIds:prev.rescheduledReminderIds||[], updatedAt:Date.now()});
+    window.__eqRate = null; window.__eqEdit = false;
+    saveState(); render(); toast('Review saved');
+  };
+  const css2 = document.createElement('style');
+  css2.textContent = `.easy-tile{margin:14px var(--gap,16px) 4px;padding:14px;border-radius:18px;background:var(--card,rgba(255,255,255,.06));border:1px solid var(--sep,rgba(255,255,255,.1))}
+  .easy-tile .easy-all{width:100%;margin:0 0 4px}
+  .easy-done{text-align:center;font-weight:700;font-size:16px;padding:6px 0 2px}
+  .easy-rv{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);font-size:14px;line-height:1.45;cursor:pointer}
+  .easy-rv-h{font-weight:700;font-size:14px;margin-bottom:4px}
+  .eq-stars{display:flex;justify-content:center;gap:2px;margin:6px 0 8px}
+  .eq-star{font-size:24px;line-height:1;cursor:pointer;color:var(--sep,#555)} .eq-star.on{color:var(--yellow,#ffd60a)}
+  .eq-in{width:100%;box-sizing:border-box;margin:0 0 8px;padding:11px 12px;border-radius:12px;border:1px solid var(--sep,rgba(255,255,255,.15));background:transparent;color:var(--text);font-size:16px}
+  .eq-save{width:100%;padding:12px;border:0;border-radius:12px;font-weight:700;font-size:15px;background:var(--accent,#0a84ff);color:#fff;cursor:pointer}`;
+  document.head.appendChild(css2);
   renderDashboard = function(){
+    /* keep anything half-typed in the tile if the Dashboard redraws */
+    const keep = {}; ['eqTileHow','eqTileChange'].forEach(id=>{ const el = document.getElementById(id); if(el) keep[id] = {v:el.value, f:document.activeElement===el}; });
     const out = _rd.apply(this, arguments);
     try{
       const t = todayISO(), card = document.getElementById('todayRoutineCard');
       if(card && easyOnDate(t) && !activeDayOff()){
-        const left = getTodayRoutineEntries().filter(e=>e.focusId && e.item && !e.item.done).length;
-        if(left){
-          const p = profileForDate(t);
-          card.insertAdjacentHTML('beforeend', `<button type="button" class="easy-all" onclick="easyDidAll()">✅ I did all this</button><div class="easy-sub">Ticks the ${left} task${left===1?'':'s'} left in your ${escapeHtml((p&&p.label)||'')} routine</div>`);
-        }
+        card.insertAdjacentHTML('beforeend', easyTileHtml(t));
+        Object.keys(keep).forEach(id=>{ const el = document.getElementById(id); if(el){ el.value = keep[id].v; if(keep[id].f) try{ el.focus({preventScroll:true}); }catch(e){} } });
       }
-    }catch(err){}
+    }catch(err){ console.error(err); }
     return out;
   };
   /* ---- quick review ---- */
