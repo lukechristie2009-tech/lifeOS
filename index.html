@@ -4562,7 +4562,8 @@ function buildDefaultDayItemsInner(dateStr){
     if(t.id==='homework' && isWeeklyResetDay(dow)) seq.push(weeklyResetSeqItem());
   });
 
-  if(isMealPrepDay(dow)){
+  /* 13 Dec 2026: Meal Prep only comes in for a routine that has it (School), never the other presets */
+  if(isMealPrepDay(dow) && template.some(t=>t.id==='mealprep' && !t.hidden)){
     const mealPrep = {refId:'mealprep', time:'', displayText:'30 minutes', title:'🍱 Meal Prep', note:'', category:'meal'};
     let idx = seq.findIndex(it=>it.refId==='aftsmoothie');
     if(idx>-1) idx = idx+1;
@@ -9214,7 +9215,7 @@ function weeklyRoutineRows(active){
     rows.push({kind:'t', t, days:d=>templateShowsOn(t,d)});
     if(t.id==='homework') rows.push({kind:'v', id:'weeklyreset', title:'📋 Weekly Reset', sub:'Checklist · '+(state.weeklyResetChecklist||[]).length+' items', days:d=>!t.hidden && isWeeklyResetDay(d), hold:'openWeeklyResetEdit()'});
     if(t.id==='afterschool' && isRugbyProfile()) rows.push({kind:'v', id:'rugby', title:'Rugby', sub:'Training, replaces the afternoon smoothie', days:d=>isRugbyDay(d), hold:'openRugbyEditor()'});
-    if(t.id==='aftsmoothie' && !hasMealprep) rows.push({kind:'v', id:'mealprep', title:'🍱 Meal Prep', sub:'30 minutes', days:d=>isMealPrepDay(d), hold:'openMealPrepDaysEdit()'});
+    if(false && t.id==='aftsmoothie' && !hasMealprep) rows.push({kind:'v', id:'mealprep', title:'🍱 Meal Prep', sub:'30 minutes', days:d=>isMealPrepDay(d), hold:'openMealPrepDaysEdit()'});
   });
   const last = active.routine.find(t=>t.locked==='last');
   if(last) rows.push({kind:'t', t:last, days:d=>templateShowsOn(last,d)});
