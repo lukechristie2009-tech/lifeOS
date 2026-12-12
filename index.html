@@ -17366,7 +17366,7 @@ function wkSyncGym(){
   const g = state.data.gym || (state.data.gym = {});
   const split = {}, ex = {};
   for(let d=0; d<7; d++){ const p = wkPlan(W.week[d]); split[d] = p ? p.name : 'Rest'; }
-  W.plans.forEach(p=>{ ex[p.name] = p.ex.map(wkFmtLine); });
+  W.plans.forEach(p=>{ ex[p.name] = p.ex.map(e=>(e.grp && p.groups ? 'Option '+e.grp+' · ' : '')+wkFmtLine(e)); });
   g.split = split; g.exercises = ex;
 }
 function wkLog(){ wkS(); return state.workoutLog; }
@@ -17503,6 +17503,34 @@ const WK_TOT_EXTRA = [
   {id:'e_lunges_1', name:'Lunges', kind:'reps', sets:3, lo:12, hi:20, rest:60, inc:null, note:'Reps per leg. Go slow and deep; hold something heavy once 20 gets easy.'},
   {id:'e_crunches_2', name:'Crunches', kind:'reps', sets:3, lo:15, hi:25, rest:45, inc:null, note:''}
 ];
+const WK_CINDY_B = [
+  {id:'e_leg_raises_b1', name:'Lying Leg Raises', kind:'reps', sets:3, lo:12, hi:20, rest:45, inc:null, grp:'B', note:'Lower back flat on the ground, slow on the way down.'},
+  {id:'e_side_plank_b2', name:'Side Plank', kind:'time', sets:3, lo:30, hi:45, rest:45, inc:null, grp:'B', note:'Time per side.'},
+  {id:'e_mountain_climbers_b3', name:'Mountain Climbers', kind:'reps', sets:3, lo:20, hi:40, rest:45, inc:null, grp:'B', note:'Total reps (both legs). Hips low, fast.'}
+];
+/* finisher picks: the option done last time (in a finished workout of this plan) is locked */
+function wkFinLast(planId, notId){
+  const L = wkLog();
+  for(let i=L.length-1; i>=0; i--){ const s = L[i]; if(s.id!==notId && s.planId===planId && s.fin) return s.fin; }
+  return null;
+}
+function wkFinCardHtml(A){
+  const p = wkPlan(A.planId); if(!p || !p.groups || A.fin) return '';
+  const am = A.ex.find(e=>e.kind==='amrap'), ready = !am || (am.sets[0] && am.sets[0].done);
+  if(!ready) return `<div class="wk-card"><div class="wk-h">🔒 Finisher</div><div class="wk-sub">Log your 20 min score first, then pick one of two finishers.</div></div>`;
+  const last = wkFinLast(p.id, A.id);
+  const btn = g=>{ const lock = last===g, list = p.ex.filter(e=>e.grp===g).map(e=>e.name).join(', ');
+    return `<button type="button" class="${lock?'btn-secondary':'btn-primary'}" style="width:100%;margin-top:10px;text-align:left;${lock?'opacity:.45':''}" ${lock?'disabled':''} onclick="wkPickFin('${g}')">
+      <b>Option ${g}</b>${lock?' · done last time':''}<br><small>${escapeHtml(list || p.groups[g] || '')}</small></button>`; };
+  return `<div class="wk-card"><div class="wk-h">Pick your finisher</div><div class="wk-sub">One only. You can't do the same one twice in a row.</div>${Object.keys(p.groups).map(btn).join('')}</div>`;
+}
+function wkPickFin(g){
+  const A = wkActive(), p = A && wkPlan(A.planId); if(!p || !p.groups || A.fin) return;
+  if(wkFinLast(p.id, A.id)===g){ toast('You did that one last time. Pick the other one'); return; }
+  A.fin = g;
+  A.ex.push(...p.ex.filter(e=>e.grp===g).map(wkSessEx));
+  saveState(); renderWorkout();
+}
 function wkCindySplit(){
   const plan = {id:'p_cindy', name:'Cindy', ex:[
     {id:'e_cindy_0', name:'Cindy', kind:'amrap', sets:1, lo:20, hi:20, rest:0, inc:null, moves: WK_CINDY_MOVES.map(m=>Object.assign({}, m)),
@@ -17607,6 +17635,22 @@ function wkSplitsInit(W){
       const add = WK_TOT_EXTRA.filter(e=>!pl.ex.some(x=>wkKey(x.name)===wkKey(e.name))).map(e=>Object.assign({}, e));
       const at = pl.ex.findIndex(x=>x.kind==='amrap');
       pl.ex.splice(at>=0 ? at+1 : 0, 0, ...add);
+    }
+    W._needSync = true;
+  }
+  if(!W.seedCindyPick){
+    /* 13 Dec 2026: after the 20 min Cindy, pick ONE of two finishers, never the same one twice in a row */
+    W.seedCindyPick = true;
+    const sp = W.splitId==='s_totaranui' ? {plans:W.plans} : W.splits.find(x=>x.id==='s_totaranui');
+    const pl = sp && (sp.plans||[]).find(x=>x.id==='p_cindy');
+    if(pl && !pl.groups){
+      pl.ex.forEach(e=>{ if(e.kind!=='amrap') e.grp = 'A'; });
+      WK_CINDY_B.forEach(e=>{ if(!pl.ex.some(x=>x.id===e.id)) pl.ex.push(Object.assign({}, e)); });
+      pl.groups = {A:'Lunges, crunches + plank', B:'Leg raises, side plank + mountain climbers'};
+      /* today's session was started before this: take the finisher out if none of it is ticked */
+      const A = state.workoutActive;
+      if(A && Array.isArray(A.ex) && A.planId==='p_cindy' && !A.fin && !A.ex.some(e=>e.kind!=='amrap' && (e.sets||[]).some(x=>x.done)))
+        A.ex = A.ex.filter(e=>e.kind==='amrap');
     }
     W._needSync = true;
   }
@@ -17992,7 +18036,7 @@ function wkPickStart(){
 function wkStart(planId){
   if(wkActive()){ toast('Finish or discard the workout that is running first'); wkSetTab('train'); return; }
   const p = wkPlan(planId);
-  state.workoutActive = {id: uid(), date: todayISO(), planId: p ? p.id : null, name: p ? p.name : 'Workout', start: Date.now(), ex: (p ? p.ex : []).map(wkSessEx)};
+  state.workoutActive = {id: uid(), date: todayISO(), planId: p ? p.id : null, name: p ? p.name : 'Workout', start: Date.now(), ex: (p ? p.ex : []).filter(e=>!e.grp).map(wkSessEx)};
   wkAudioUnlock();
   saveState(); wkTab = 'train'; renderWorkout(); render();
   document.getElementById('pageWrap').scrollTop = 0;
@@ -18034,6 +18078,7 @@ function wkLiveHtml(A){
       <button type="button" class="wk-dots" onclick="wkSessionMenu()" aria-label="Workout options">⋯</button>
       <button type="button" class="wk-fin" onclick="wkFinish()">Finish</button></div>
     ${cards || '<div class="wk-card"><div class="wk-sub">No exercises yet. Add one below.</div></div>'}
+    ${wkFinCardHtml(A)}
     <button type="button" class="wk-add" onclick="wkAddExercise()">+ Add exercise</button>
     <div class="wk-card"><div class="wk-h">Notes</div><textarea class="wk-note" rows="2" placeholder="How did it feel? Sleep, energy, anything sore" oninput="wkSetNote(this.value)">${escapeHtml(A.note||'')}</textarea></div>
     <button type="button" class="btn-primary wk-bigfin" onclick="wkFinish()">Finish workout</button>`;
@@ -18421,6 +18466,7 @@ function wkRenderPlanSheet(){
       <div class="field"><label>Name</label><input type="text" value="${escapeHtml(P.name)}" oninput="wkPlanEdit.name=this.value"></div>
       ${P.ex.map((e,i)=>`<div class="wk-ed">
         <input class="nm" type="text" value="${escapeHtml(e.name)}" placeholder="Exercise name" oninput="wkPE(${i},'name',this.value)">
+        ${P.groups && e.kind!=='amrap' ? `<select class="wk-in" style="width:100%;margin:6px 0" onchange="wkPE(${i},'grp',this.value)">${[['','Always (not a finisher option)']].concat(Object.keys(P.groups).map(g=>[g,'Finisher option '+g])).map(([v,t])=>`<option value="${v}" ${(e.grp||'')===v?'selected':''}>${t}</option>`).join('')}</select>` : ''}
         ${e.kind==='amrap' ? `<div class="wk-ed-row" style="grid-template-columns:1fr 1fr">
           <label>Type<select onchange="wkPE(${i},'kind',this.value);wkRenderPlanSheet()">${kinds.map(k=>`<option value="${k[0]}" ${e.kind===k[0]?'selected':''}>${k[1]}</option>`).join('')}</select></label>
           <label>Minutes<input type="number" inputmode="numeric" value="${e.lo}" oninput="wkPE(${i},'lo',this.value,1)"></label>
