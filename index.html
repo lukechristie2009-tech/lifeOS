@@ -23274,15 +23274,24 @@ function tlpClose(){ const b = document.getElementById('tlpBd'); if(b) b.remove(
     if(left) h += `<button type="button" class="easy-all" onclick="easyDidAll()">✅ I did all this</button><div class="easy-sub">Ticks the ${left} task${left===1?'':'s'} left in your ${escapeHtml((p&&p.label)||'')} routine</div>`;
     else h += `<div class="easy-done">✅ Routine done</div>`;
     if(rev && (rev.rating || rev.wentWell || rev.tomorrowFocus) && !window.__eqEdit){
-      h += `<div class="easy-rv" onclick="window.__eqEdit=true;render()"><div class="easy-rv-h">⭐ ${rev.rating||'–'}/10 · Today's review</div>${rev.wentWell?`<div>💬 ${escapeHtml(rev.wentWell)}</div>`:''}${rev.tomorrowFocus?`<div>🔁 ${escapeHtml(rev.tomorrowFocus)}</div>`:''}<div class="easy-sub" style="margin:6px 0 0">Tap to edit</div></div>`;
+      h += `<div class="easy-sec easy-rv" onclick="window.__eqEdit=true;render()">
+        <div class="easy-rv-top"><span class="easy-rv-h">Today's review</span><span class="easy-score">⭐ ${rev.rating||'–'}/10</span></div>
+        ${rev.wentWell?`<div class="easy-line"><span>How it went</span>${escapeHtml(rev.wentWell)}</div>`:''}
+        ${rev.tomorrowFocus?`<div class="easy-line"><span>Change tomorrow</span>${escapeHtml(rev.tomorrowFocus)}</div>`:''}
+        <div class="easy-edit">Tap to edit</div></div>`;
     } else {
       const r = window.__eqRate!=null ? window.__eqRate : ((rev&&rev.rating)||0);
       let stars = ''; for(let i=1;i<=10;i++) stars += `<span class="eq-star ${i<=r?'on':''}" data-v="${i}" onclick="easyRate(${i})">★</span>`;
-      h += `<div class="easy-rv-h" style="margin-top:12px">⭐ Quick review</div>
+      h += `<div class="easy-sec">
+        <div class="easy-rv-h">Quick review</div>
+        <div class="eq-lbl">How was today?</div>
         <div class="eq-stars" id="eqStars">${stars}</div>
-        <input type="text" class="eq-in" id="eqTileHow" placeholder="💬 How did today go?" value="${escapeHtml((rev&&rev.wentWell)||'')}" onclick="event.stopPropagation()">
-        <input type="text" class="eq-in" id="eqTileChange" placeholder="🔁 What do I change tomorrow?" value="${escapeHtml((rev&&rev.tomorrowFocus)||'')}" onclick="event.stopPropagation()">
-        <button type="button" class="eq-save" onclick="easySaveTile('${t}')">Save review</button>`;
+        <label class="eq-lbl" for="eqTileHow">How did today go?</label>
+        <input type="text" class="eq-in" id="eqTileHow" placeholder="One line" value="${escapeHtml((rev&&rev.wentWell)||'')}" onclick="event.stopPropagation()">
+        <label class="eq-lbl" for="eqTileChange">What do I change tomorrow?</label>
+        <input type="text" class="eq-in" id="eqTileChange" placeholder="One line" value="${escapeHtml((rev&&rev.tomorrowFocus)||'')}" onclick="event.stopPropagation()">
+        <button type="button" class="eq-save" onclick="easySaveTile('${t}')">Save review</button>
+      </div>`;
     }
     return h + '</div>';
   }
@@ -23298,15 +23307,25 @@ function tlpClose(){ const b = document.getElementById('tlpBd'); if(b) b.remove(
     saveState(); render(); toast('Review saved');
   };
   const css2 = document.createElement('style');
-  css2.textContent = `.easy-tile{margin:14px var(--gap,16px) 4px;padding:14px;border-radius:18px;background:var(--card,rgba(255,255,255,.06));border:1px solid var(--sep,rgba(255,255,255,.1))}
-  .easy-tile .easy-all{width:100%;margin:0 0 4px}
-  .easy-done{text-align:center;font-weight:700;font-size:16px;padding:6px 0 2px}
-  .easy-rv{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);font-size:14px;line-height:1.45;cursor:pointer}
-  .easy-rv-h{font-weight:700;font-size:14px;margin-bottom:4px}
-  .eq-stars{display:flex;justify-content:center;gap:2px;margin:6px 0 8px}
-  .eq-star{font-size:24px;line-height:1;cursor:pointer;color:var(--sep,#555)} .eq-star.on{color:var(--yellow,#ffd60a)}
-  .eq-in{width:100%;box-sizing:border-box;margin:0 0 8px;padding:11px 12px;border-radius:12px;border:1px solid var(--sep,rgba(255,255,255,.15));background:transparent;color:var(--text);font-size:16px}
-  .eq-save{width:100%;padding:12px;border:0;border-radius:12px;font-weight:700;font-size:15px;background:var(--accent,#0a84ff);color:#fff;cursor:pointer}`;
+  css2.textContent = `.easy-tile{margin:18px var(--gap,16px) 6px;padding:18px 16px;border-radius:20px;background:var(--card,rgba(255,255,255,.06));border:1px solid var(--sep,rgba(255,255,255,.1))}
+  .easy-tile .easy-all{width:100%;margin:0;padding:16px;font-size:17px;letter-spacing:.2px}
+  .easy-tile .easy-sub{margin:10px 0 0;font-size:13px;line-height:1.4}
+  .easy-done{text-align:center;font-weight:700;font-size:17px;padding:4px 0}
+  .easy-sec{margin-top:18px;padding-top:18px;border-top:1px solid var(--sep,rgba(255,255,255,.1))}
+  .easy-rv-h{display:block;font-weight:700;font-size:17px;margin:0 0 12px}
+  .eq-lbl{display:block;font-size:13px;font-weight:600;color:var(--text-3);margin:16px 0 6px;letter-spacing:.2px}
+  .easy-rv-h + .eq-lbl{margin-top:0}
+  .eq-stars{display:flex;justify-content:space-between;max-width:320px;margin:2px auto 4px}
+  .eq-star{font-size:27px;line-height:1;padding:2px;cursor:pointer;color:var(--sep,#555)} .eq-star.on{color:var(--yellow,#ffd60a)}
+  .eq-in{display:block;width:100%;box-sizing:border-box;margin:0;padding:13px 14px;border-radius:12px;border:1px solid var(--sep,rgba(255,255,255,.15));background:rgba(255,255,255,.03);color:var(--text);font-size:16px;line-height:1.3}
+  .eq-save{width:100%;margin-top:18px;padding:14px;border:0;border-radius:14px;font-weight:700;font-size:16px;background:#0a84ff;color:#fff;cursor:pointer}
+  .easy-rv{cursor:pointer}
+  .easy-rv-top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+  .easy-rv-top .easy-rv-h{margin:0}
+  .easy-score{font-weight:700;font-size:15px}
+  .easy-line{font-size:15px;line-height:1.45;margin:0 0 12px}
+  .easy-line span{display:block;font-size:12px;font-weight:600;color:var(--text-3);margin-bottom:3px;letter-spacing:.2px}
+  .easy-edit{font-size:12px;color:var(--text-3);text-align:center;margin-top:4px}`;
   document.head.appendChild(css2);
   renderDashboard = function(){
     /* keep anything half-typed in the tile if the Dashboard redraws */
