@@ -10327,6 +10327,7 @@ function renderSettingsPanel(){
     <div class="card" style="margin-top:8px"><div class="row" onclick="openCustomiseHub()"><div class="row-text"><div class="row-title">Customise everything</div><div class="row-sub">Edit lists, labels, cards, times and raw data</div></div><div class="chevron">›</div></div></div>
     <div class="card" style="margin-top:8px"><div class="row" onclick="openDayOffSheet()"><div class="row-text"><div class="row-title">🌴 Day Off</div><div class="row-sub">${activeDayOff() ? 'On right now. Tap to manage' : (daysOffList().length ? daysOffList().length+' scheduled' : 'Pause routines and tasks for a period')}</div></div><div class="chevron">›</div></div><div class="row" onclick="openAIReviewSheet()"><div class="row-text"><div class="row-title">✨ Review with ChatGPT</div><div class="row-sub">Copy a brief of your app data for ChatGPT</div></div><div class="chevron">›</div></div></div>
     <div class="card" style="margin-top:8px"><div class="row" onclick="setFocusMode(!focusMode)"><div class="row-text"><div class="row-title">One routine at a time</div><div class="row-sub">${focusMode ? 'On. The dashboard shows just your current task, then the next one after you tick it' : 'Off. Show only the current task instead of the whole routine'}</div></div><button class="toggle ${focusMode?'on':''}" type="button" aria-pressed="${focusMode}" aria-label="One routine at a time"><div class="knob"></div></button></div></div>
+    <div class="card" style="margin-top:8px"><div class="row" onclick="openWatchShortcutSheet()"><div class="row-text"><div class="row-title">⌚ New Apple Watch shortcut</div><div class="row-sub">Say what you want on your watch and Claude gives you the steps</div></div><div class="chevron">›</div></div></div>
     ${renderProfilesCard()}
 <div class="section-label">Quotes</div>
     <div class="card">
@@ -10493,6 +10494,23 @@ function addRoutineItem(){
   saveState(); closeSheet(); renderFocus(); renderSettings(); render(); toast('Added');
 }
 
+/* Apple Watch shortcut helper: opens Claude with a preset prompt, you only type what the shortcut should do.
+   The watch token is NOT stored here (this repo is public); Claude reads it from the database. */
+function openWatchShortcutSheet(){
+  openSheet(`
+    <div class="sheet-header"><button class="sheet-btn" onclick="closeSheet()">Cancel</button><h2>⌚ Watch shortcut</h2><button class="sheet-btn bold" onclick="sendWatchShortcut()">Open Claude</button></div>
+    <div class="sheet-body"><div class="field"><textarea id="watchShortcutWant" placeholder="What should it do? e.g. show my next routine task and let me tick it"></textarea></div>
+    <div class="row-sub" style="padding:4px 4px 0">Claude gets the LifeOS watch setup automatically, builds anything new it needs, and gives you the steps one at a time.</div></div>
+  `);
+  setTimeout(()=>{ const t=document.getElementById('watchShortcutWant'); if(t) t.focus(); }, 250);
+}
+function sendWatchShortcut(){
+  const want = (document.getElementById('watchShortcutWant')||{}).value || '';
+  if(!want.trim()){ toast('Type what the shortcut should do'); return; }
+  const prompt = `I want a new Apple Watch shortcut for LifeOS.\n\nWhat it should do: ${want.trim()}\n\nContext: the LifeOS watch backend is the Supabase edge function "lifeos-watch" in my lifeOS Supabase project. The URL is https://xjzovtfgbwufbvphxtvy.supabase.co/functions/v1/lifeos-watch and it needs header x-lifeos-token (read the token from the lifeos_watch_config table, key "token"). Existing actions: ?action=open&what=routine|today|reminders (GET, returns {titles}), ?action=tick (POST {title}), ?action=add (POST {title}), ?action=next (GET), ?action=health (POST).\n\nIf the backend needs a new action, add it first. Then give me the exact Shortcuts steps one at a time.`;
+  closeSheet();
+  window.open('https://claude.ai/new?q=' + encodeURIComponent(prompt), '_blank');
+}
 function openAddQuote(){
   openSheet(`
     <div class="sheet-header"><button class="sheet-btn" onclick="closeSheet()">Cancel</button><h2>Add Quote</h2><button class="sheet-btn bold" onclick="addQuote()">Add</button></div>
