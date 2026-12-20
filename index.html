@@ -4670,7 +4670,28 @@ function getActiveEcommerceFocus(){
    date. Read-only — never creates or persists a day, so it's safe to call for
    dates that don't have (and may never get) a real Focus day. Used by Today's
    List to preview "that day's actual routine" without touching Focus data. */
+/* ---- Today's List only: while on, a day's routine is empty unless that day
+   has a Today's List, which then becomes the routine. Planned days stay in
+   the Focus/Schedule pages untouched; turning it off brings today's routine
+   back, and the days it was on for stay list-only so stats don't drop. ---- */
+function listOnlyCfg(){ const v = (typeof state!=='undefined' && state) ? state.listOnly : null; return (v && typeof v==='object') ? v : {on:false, ranges:[]}; }
+function listOnlyOn(){ return !!listOnlyCfg().on; }
+function listOnlyHides(ds){
+  const c = listOnlyCfg(); if(!ds) return false;
+  if(c.on && (!c.from || ds >= c.from)) return true;
+  return (Array.isArray(c.ranges) ? c.ranges : []).some(r=> r && r.from<=ds && ds<=r.to);
+}
+function listOnlyHasList(ds){ const l = state.todaysLists && state.todaysLists[ds]; return !!(l && Array.isArray(l.items) && l.items.length); }
+function listOnlyRoutine(ds){ return listOnlyHasList(ds) ? [{__todaysList:true, listDate:ds, id:'tl_'+ds, refId:'tl_'+ds}] : []; }
+function toggleListOnly(){
+  const c = listOnlyCfg(), t = todayISO(), ranges = Array.isArray(c.ranges) ? c.ranges.slice() : [];
+  if(c.on){ const y = addDaysISO(t,-1); if(c.from && c.from<=y) ranges.push({from:c.from, to:y}); state.listOnly = {on:false, ranges}; }
+  else state.listOnly = {on:true, from:t, ranges};
+  saveState(); render(); toast(state.listOnly.on ? "Today's List only: on" : "Routine is back");
+}
+
 function getBaseMergedRoutineForDate(dateStr){
+  if(listOnlyHides(dateStr)) return [];
   const lifeFocus = getActiveLifeFocus();
   const ecomFocus = getActiveEcommerceFocus();
   const lifeDay = lifeFocus ? lifeFocus.days.find(d=>d.date===dateStr) : null;
@@ -5351,6 +5372,7 @@ function getHistoricalDayData(dateStr){
     const day = (f.days||[]).find(d=>d.date===dateStr);
     if(day){ items = items.concat((day.items||[]).filter(it=>it.category==='ecommerce')); ecomFocusId = f.id; }
   });
+  if(listOnlyHides(dateStr)) items = [];
   items.sort((a,b)=>(a.order||0)-(b.order||0));
   const review = (state.dailyReviews && state.dailyReviews[dateStr]) || null;
   return { found: !!(lifeFocusId || ecomFocusId || review), items, review, lifeFocusId, ecomFocusId };
@@ -5892,7 +5914,7 @@ function computePerfectDayStreak(){
   if(status(cur)==='green') streak++;
   cur.setDate(cur.getDate()-1);
   for(let i=0;i<3650;i++){
-    if(dayOffEntryFor(isoDate(cur))){ cur.setDate(cur.getDate()-1); continue; }
+    if(dayOffEntryFor(isoDate(cur)) || listOnlyHides(isoDate(cur))){ cur.setDate(cur.getDate()-1); continue; }
     if(status(cur)!=='green') break;
     streak++; cur.setDate(cur.getDate()-1);
   }
@@ -6193,6 +6215,8 @@ function renderDashboard(){
   const ecomItems = (todayInEcom && todayInEcom.items.length) ? todayInEcom.items.filter(it=>it.category==='ecommerce') : buildEcommerceDayItems(todayISO());
   const __off = activeDayOff();
   let mergedRoutine = applyReminderOverlay(applyTodaysListOverlay(mergeRoutineForDay(lifeItems, ecomItems), todayISO()), todayISO());
+  const __lo = listOnlyHides(todayISO());
+  if(__lo){ mergedRoutine = listOnlyRoutine(todayISO()); if(mergedRoutine.length && tlExpandedState[todayISO()]===undefined) tlExpandedState[todayISO()] = true; }
   if(__off) mergedRoutine = [];
   const usingCustomRoutine = !!((todayInFocus && todayInFocus.items.length) || (todayInEcom && todayInEcom.items.length));
   const week = computeWeekProgress();
@@ -6327,14 +6351,14 @@ function renderDashboard(){
       ${sections.map(s=>{
         const own = s.items.filter(i=>!i.__todaysList), d = own.filter(i=>i.done).length;
         return `<div class="rs ${s.key===curSection?'now':''}">
-          <div class="rs-head"><h3>${s.name}</h3>${s.key===curSection?'<span class="rs-now">Now</span>':''}<span class="rs-count">${d} of ${own.length}</span><span class="rs-bar"><i style="width:${own.length?Math.round(d/own.length*100):0}%"></i></span></div>
+          ${own.length ? `<div class="rs-head"><h3>${s.name}</h3>${s.key===curSection?'<span class="rs-now">Now</span>':''}<span class="rs-count">${d} of ${own.length}</span><span class="rs-bar"><i style="width:${own.length?Math.round(d/own.length*100):0}%"></i></span></div>` : ''}
           <div class="rt-grid">${s.items.map(it=>{
             if(it.__todaysList) return `<div class="rt-wide">${todaysListRoutineRow(it)}</div>`;
             return routineTile(it, lifeFocusId, ecomFocusId, todayISO(), it===nextItem);
           }).join('')}</div>
         </div>`;
       }).join('')}
-      ${ !usingCustomRoutine ? `<div class="hint dz-hint">This is the default routine. Create a Life Focus to tick tasks off.</div>` : (!state.seenSwipeTip ? `<div class="tip-row">Tap a task to open it. Swipe right to complete, left for options.<button onclick="dismissSwipeTip()">Got it</button></div>` : '') }
+      ${ __lo ? (mergedRoutine.length ? '' : `<div class="hint dz-hint">Today's List only is on. Nothing here until you make a Today's List. <a href="#" onclick="event.preventDefault();toggleListOnly()">Turn off</a></div>`) : !usingCustomRoutine ? `<div class="hint dz-hint">This is the default routine. Create a Life Focus to tick tasks off.</div>` : (!state.seenSwipeTip ? `<div class="tip-row">Tap a task to open it. Swipe right to complete, left for options.<button onclick="dismissSwipeTip()">Got it</button></div>` : '') }
     </div>
     `}
 
@@ -6428,7 +6452,7 @@ function computeDailyReviewStats(dateStr){
   // (mirrors the same fallback the Dashboard already uses for today).
   const lifeItemsAll = lifeMatch ? lifeMatch.day.items.filter(it=>it.category!=='ecommerce') : buildLifeFocusDayItems(dateStr);
   const ecomItemsAll = ecomMatch ? ecomMatch.day.items.filter(it=>it.category==='ecommerce') : buildEcommerceDayItems(dateStr);
-  const mergedRoutine = mergeRoutineForDay(lifeItemsAll, ecomItemsAll);
+  const mergedRoutine = listOnlyHides(dateStr) ? [] : mergeRoutineForDay(lifeItemsAll, ecomItemsAll);
 
   const routineCompleted = mergedRoutine.filter(it=>it.done);
   const routineMissed = mergedRoutine.filter(it=>!it.done);
@@ -10326,6 +10350,7 @@ function renderSettingsPanel(){
     ${gmSettingsHtml()}
     <div class="card" style="margin-top:8px"><div class="row" onclick="openCustomiseHub()"><div class="row-text"><div class="row-title">Customise everything</div><div class="row-sub">Edit lists, labels, cards, times and raw data</div></div><div class="chevron">›</div></div></div>
     <div class="card" style="margin-top:8px"><div class="row" onclick="openDayOffSheet()"><div class="row-text"><div class="row-title">🌴 Day Off</div><div class="row-sub">${activeDayOff() ? 'On right now. Tap to manage' : (daysOffList().length ? daysOffList().length+' scheduled' : 'Pause routines and tasks for a period')}</div></div><div class="chevron">›</div></div><div class="row" onclick="openAIReviewSheet()"><div class="row-text"><div class="row-title">✨ Review with ChatGPT</div><div class="row-sub">Copy a brief of your app data for ChatGPT</div></div><div class="chevron">›</div></div></div>
+    <div class="card" style="margin-top:8px">${setToggleRow("📝 Today's List only", listOnlyOn() ? "On. The routine stays empty unless you make a Today's List for that day" : "Off. Hide the routine on days you haven't made a Today's List", listOnlyOn(), 'toggleListOnly()')}</div>
     <div class="card" style="margin-top:8px"><div class="row" onclick="setFocusMode(!focusMode)"><div class="row-text"><div class="row-title">One routine at a time</div><div class="row-sub">${focusMode ? 'On. The dashboard shows just your current task, then the next one after you tick it' : 'Off. Show only the current task instead of the whole routine'}</div></div><button class="toggle ${focusMode?'on':''}" type="button" aria-pressed="${focusMode}" aria-label="One routine at a time"><div class="knob"></div></button></div></div>
     <div class="card" style="margin-top:8px"><div class="row" onclick="openWatchShortcutSheet()"><div class="row-text"><div class="row-title">⌚ New Apple Watch shortcut</div><div class="row-sub">Say what you want on your watch and Claude gives you the steps</div></div><div class="chevron">›</div></div></div>
     ${renderProfilesCard()}
@@ -12112,6 +12137,7 @@ function timerElapsed(t){ return (t.accMs||0) + (t.startedAt ? Date.now()-t.star
 function timerLogsFor(dateStr){ return (state.timerLogs||[]).filter(l=>l.date===dateStr); }
 
 function getTodayRoutineEntries(){
+  if(listOnlyHides(todayISO())) return [];
   const lf=getActiveLifeFocus(), ef=getActiveEcommerceFocus();
   const tl=getTodayInFocus(lf), te=getTodayInFocus(ef);
   const hasL=!!(tl&&tl.items.length), hasE=!!(te&&te.items.length);

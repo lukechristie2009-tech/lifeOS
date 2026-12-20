@@ -163,7 +163,7 @@ async function runScheduled() {
 /* Everything about a user's day, loaded once per run */
 async function loadDay(userId: string, date: string) {
   const r = await rows(userId, (q) => q.or(
-    `key.like.lifeFocuses#%,key.like.ecommerceFocuses#%,key.eq.todaysLists#${date},key.eq.briefings,key.eq.daysOff,` +
+    `key.like.lifeFocuses#%,key.like.ecommerceFocuses#%,key.eq.todaysLists#${date},key.eq.briefings,key.eq.daysOff,key.eq.listOnly,` +
     `key.like.reminders#%,key.eq.workout,key.eq.quotes,key.eq.dailyReviews#${date},key.eq.disciplineStreakStart`,
   ));
   const ctx: Any = { focuses: [], items: [], list: [], rems: [], remDone: new Set<string>(), brief: "", dayOff: false, workout: null, quotes: [], reviewed: false, streakStart: "", byDate: {} };
@@ -172,6 +172,7 @@ async function loadDay(userId: string, date: string) {
     if (v == null) continue;
     if (k.startsWith("todaysLists#")) ctx.list = Array.isArray(v.items) ? v.items : [];
     else if (k === "briefings") ctx.brief = String(v[date] || "").trim();
+    else if (k === "listOnly") ctx.listOnly = (v && typeof v === "object" && ((v.on && (!v.from || v.from <= date)) || (Array.isArray(v.ranges) && v.ranges.some((r: Any) => r && r.from <= date && date <= r.to))));
     else if (k === "daysOff") ctx.dayOff = (Array.isArray(v) ? v : []).some((d: Any) => d && d.startDate && d.startDate <= date && (d.endDate || d.startDate) >= date);
     else if (k.startsWith("reminders#")) {
       if (v.id && (v.done || v.dismissed)) ctx.remDone.add(String(v.id));
@@ -193,7 +194,7 @@ async function loadDay(userId: string, date: string) {
     const seen = new Set<string>();
     ctx.byDate[d] = ctx.byDate[d].filter((it: Any) => it && it.title && it.type !== "dropdown" && !seen.has(String(it.id)) && (seen.add(String(it.id)), true));
   }
-  ctx.items = ctx.byDate[date] || [];
+  ctx.items = ctx.listOnly ? [] : (ctx.byDate[date] || []);
   return ctx;
 }
 

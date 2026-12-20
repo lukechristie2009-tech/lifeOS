@@ -47,6 +47,9 @@ async function putRow(uid: string, key: string, value: unknown, rev: number) {
 type Item = { src: 'routine' | 'today' | 'reminder'; key: string; id: string; title: string; label: string; done: boolean };
 
 async function routineItems(uid: string, d: string): Promise<Item[]> {
+  const lo = (await getRow(uid, 'listOnly'))?.value as any;
+  const c = lo?.v;
+  if (c && ((c.on && (!c.from || c.from <= d)) || (Array.isArray(c.ranges) && c.ranges.some((r: any) => r && r.from <= d && d <= r.to)))) return [];
   const a = await getRow(uid, 'activeLifeFocusId');
   const fid = (a?.value as any)?.v;
   if (!fid) return [];
