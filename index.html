@@ -4749,6 +4749,7 @@ function hlDeleteTrip(){
 function hlRowHtml(i, withX){
   return `<div class="row"><div class="checkbox ${i.done?'checked':''}" onclick="hlToggleItem('${i.id}')" style="cursor:pointer">${i.done?'✓':''}</div><div class="row-text" onclick="hlToggleItem('${i.id}')" style="cursor:pointer"><div class="row-title ${i.done?'done':''}">${escapeHtml(i.title)}</div></div>${withX?`<button type="button" aria-label="Delete" onclick="hlRemove('${i.id}')" style="background:none;border:0;color:var(--text-3);font-size:18px;padding:4px 8px;cursor:pointer">✕</button>`:''}</div>`;
 }
+function hlDashToggle(){ dashOpen.holiday = !isDashOpen('holiday', true); try{ localStorage.setItem('lifeos-dash-open', JSON.stringify(dashOpen)); }catch(e){} render(); }
 function hlListBadge(t){ return t.listDone ? '✓ Finished' : '✏️ Unfinished'; }
 function openHolidayList(){
   const h = hlS(), t = hlTrip(), mine = hlTripItems(t.id), open = mine.filter(i=>!i.done), done = mine.filter(i=>i.done);
@@ -4779,8 +4780,9 @@ function holidayDashHtml(){
     const groups = h.trips.map(t=>({t, o:open.filter(i=>i.hid===t.id)})).filter(g=>g.o.length);
     const multi = h.trips.length > 1;
     const body = groups.map(g=>(multi ? `<div style="padding:10px 14px 2px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-3);cursor:pointer" onclick="hlS().cur='${g.t.id}';openHolidayList()">${escapeHtml(g.t.name)} · ${hlListBadge(g.t)}</div>` : '') + g.o.map(i=>hlRowHtml(i,false)).join('')).join('');
-    return `<div class="dz-sec-head"><h2>🏖️ Holiday Checklist</h2><button class="show-times-btn" onclick="openHolidayList()">${d} of ${n} done</button></div>
-      <div class="card" style="margin:0 var(--gap,16px) 6px">${body}</div>`;
+    const isOpen = isDashOpen('holiday', true);
+    return `<div class="dz-sec-head"><h2 style="cursor:pointer" onclick="hlDashToggle()">🏖️ Holiday Checklist</h2><span style="display:flex;align-items:center;gap:4px"><button class="show-times-btn" onclick="openHolidayList()">${d} of ${n} done</button><button type="button" aria-label="${isOpen?'Collapse':'Expand'} Holiday Checklist" aria-expanded="${isOpen}" onclick="hlDashToggle()" style="background:none;border:0;color:var(--text-2);font-size:20px;line-height:1;padding:4px 8px;cursor:pointer;transition:transform .2s;transform:rotate(${isOpen?90:0}deg)">›</button></span></div>
+      ${isOpen ? `<div class="card" style="margin:0 var(--gap,16px) 6px">${body}</div>` : ''}`;
   }catch(e){ console.error(e); return ''; }
 }
 
