@@ -4690,6 +4690,55 @@ function toggleListOnly(){
   saveState(); render(); toast(state.listOnly.on ? "Today's List only: on" : "Routine is back");
 }
 
+/* ---- Daily review off: hides every review prompt, card and nudge ---- */
+function reviewOffOn(){ return !!(typeof state!=='undefined' && state && state.reviewOff); }
+function toggleReviewOff(){ state.reviewOff = !state.reviewOff; saveState(); render(); toast(state.reviewOff ? 'Daily review off' : 'Daily review on'); }
+
+/* ============ HOLIDAY CHECKLIST ============
+   Stuff to get done over the holidays. Lives in Activities. While it's on,
+   every unticked item sits on the Dashboard until it's done. Adding an item
+   turns it on. One synced key: state.holidayList = {on, items:[{id,title,done,addedAt,doneAt}]} */
+function hlS(){
+  if(!state.holidayList || typeof state.holidayList!=='object') state.holidayList = {on:false, items:[]};
+  if(!Array.isArray(state.holidayList.items)) state.holidayList.items = [];
+  return state.holidayList;
+}
+function hlOpenItems(){ return hlS().items.filter(i=>!i.done); }
+function hlStat(){ const h = hlS(), n = h.items.length, d = h.items.filter(i=>i.done).length; return n ? d+' of '+n+' done'+(h.on ? '' : ' · off') : 'Nothing added yet'; }
+function hlRefresh(){ saveState(); render(); if(document.getElementById('hlSheet')) openHolidayList(true); }
+function hlToggleItem(id){ const it = hlS().items.find(i=>i.id===id); if(!it) return; it.done = !it.done; it.doneAt = it.done ? Date.now() : null; hlRefresh(); if(it.done) toast('Done: '+plainTitle(it.title)); }
+function hlAdd(){
+  const el = document.getElementById('hlNew'), v = ((el && el.value) || '').trim(); if(!v) return;
+  const h = hlS(); h.items.push({id:'hl'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), title:v, done:false, addedAt:Date.now()}); h.on = true;
+  hlRefresh(); setTimeout(()=>{ const n = document.getElementById('hlNew'); if(n) n.focus(); }, 60);
+}
+function hlRemove(id){ const h = hlS(); h.items = h.items.filter(i=>i.id!==id); hlRefresh(); }
+function hlToggleOn(){ const h = hlS(); h.on = !h.on; hlRefresh(); toast(h.on ? 'Holiday Checklist on the Dashboard' : 'Holiday Checklist hidden'); }
+function hlClearDone(){ const h = hlS(); h.items = h.items.filter(i=>!i.done); hlRefresh(); }
+function hlRowHtml(i, withX){
+  return `<div class="row"><div class="checkbox ${i.done?'checked':''}" onclick="hlToggleItem('${i.id}')" style="cursor:pointer">${i.done?'✓':''}</div><div class="row-text" onclick="hlToggleItem('${i.id}')" style="cursor:pointer"><div class="row-title ${i.done?'done':''}">${escapeHtml(i.title)}</div></div>${withX?`<button type="button" aria-label="Delete" onclick="hlRemove('${i.id}')" style="background:none;border:0;color:var(--text-3);font-size:18px;padding:4px 8px;cursor:pointer">✕</button>`:''}</div>`;
+}
+function openHolidayList(){
+  const h = hlS(), open = h.items.filter(i=>!i.done), done = h.items.filter(i=>i.done);
+  openSheet(`<div id="hlSheet">
+    <div class="sheet-header"><span></span><h2>🏖️ Holiday Checklist</h2><button class="sheet-btn bold" onclick="closeSheet()">Done</button></div>
+    <div class="sheet-body">
+      <div class="card">${setToggleRow('Show on Dashboard', h.on ? 'On. Everything not done stays on the Dashboard until you tick it' : 'Off. Adding something turns it on', h.on, 'hlToggleOn()')}</div>
+      <div class="field" style="margin-top:14px;display:flex;gap:8px"><input type="text" id="hlNew" placeholder="Add something to get done" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();hlAdd();}"><button type="button" class="btn-primary" style="width:auto;padding:0 18px" onclick="hlAdd()">Add</button></div>
+      ${open.length ? `<div class="section-label">To do · ${open.length}</div><div class="card">${open.map(i=>hlRowHtml(i,true)).join('')}</div>` : (h.items.length ? `<div class="hint" style="margin-top:12px">All done 🎉</div>` : `<div class="hint" style="margin-top:12px">Nothing yet. Add what you want to get done these holidays.</div>`)}
+      ${done.length ? `<div class="section-label">Done · ${done.length}</div><div class="card">${done.map(i=>hlRowHtml(i,true)).join('')}</div><button type="button" class="btn-secondary" style="width:100%;margin-top:10px" onclick="hlClearDone()">Clear done</button>` : ''}
+    </div></div>`);
+}
+function holidayDashHtml(){
+  try{
+    const h = hlS(); if(!h.on) return '';
+    const open = h.items.filter(i=>!i.done); if(!open.length) return '';
+    const n = h.items.length, d = n - open.length;
+    return `<div class="dz-sec-head"><h2>🏖️ Holiday Checklist</h2><button class="show-times-btn" onclick="openHolidayList()">${d} of ${n} done</button></div>
+      <div class="card" style="margin:0 var(--gap,16px) 6px">${open.map(i=>hlRowHtml(i,false)).join('')}</div>`;
+  }catch(e){ console.error(e); return ''; }
+}
+
 function getBaseMergedRoutineForDate(dateStr){
   if(listOnlyHides(dateStr)) return [];
   const lifeFocus = getActiveLifeFocus();
@@ -4793,6 +4842,7 @@ const ACT_ICONS = {
   award:'<path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 01-10 0z"/><path d="M7 5H4a2 2 0 002 4M17 5h3a2 2 0 01-2 4"/>',
   review:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',
   history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  holiday:'<path d="M12 22V11"/><path d="M12 11C9 7 5 7 3 9c3-.5 6 0 9 2z"/><path d="M12 11c3-4 7-4 9-2-3-.5-6 0-9 2z"/><path d="M12 11c-1-4-4-6-7-6 2 1 5 3 7 6zM12 11c1-4 4-6 7-6-2 1-5 3-7 6z"/><path d="M5 22h14"/>',
   save:'<path d="M8 3h8M7 6h10"/><path d="M7 6c-2 1.5-3 3.5-3 6v6a3 3 0 003 3h10a3 3 0 003-3v-6c0-2.5-1-4.5-3-6"/><path d="M4 13c3 1.5 5 1.5 8 0s5-1.5 8 0"/>',
   data:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'
 };
@@ -4810,6 +4860,7 @@ function openActivity(k){
     case 'road':      goalsTab='roadmap';   navTo('goals');  renderGoals(); break;
     case 'award':     navTo('awards'); renderAwards(); break;
     case 'review':    openDailyReviewEditor(todayISO()); break;
+    case 'holiday':   openHolidayList(); break;
     case 'history':   openPreviousDays(); break;
     case 'data':      settingsTab='data'; navTo('settings'); renderSettings(); break;
     case 'sales':     openSalesPage(); break;
@@ -4877,13 +4928,14 @@ function renderActivitiesClassic(){
       card('goals','Goals', goals.length? goalsDone+' of '+goals.length+' done':'No goals yet', goals.length? goalsDone/goals.length*100:null),
       card('remind','Reminders', openRem+' open'),
       card('today',"Today's List", tlItems.length? tlDone+' of '+tlItems.length+' done':'Nothing planned', tlItems.length? tlDone/tlItems.length*100:null),
+      card('holiday','Holiday Checklist', hlStat(), hlS().items.length? hlS().items.filter(i=>i.done).length/hlS().items.length*100:null),
       card('road','Roadmap', plural((state.roadmaps||[]).length,'roadmap'))
     ])}
     ${grp('Notes',[
       card('notes','Notes', plural((state.notes||[]).length,'note'),null,true)
     ])}
     ${grp('Review & progress',[
-      card('review','Daily Review', rev?'Saved today'+(rev.rating?' · '+rev.rating+'/10':''):'Not added yet'),
+      reviewOffOn() ? '' : card('review','Daily Review', rev?'Saved today'+(rev.rating?' · '+rev.rating+'/10':''):'Not added yet'),
       card('history','Previous Days','Browse past routines'),
       card('award','Awards', plural((aw.rewards||[]).length,'reward')+' · '+plural((aw.myAwards||[]).length,'award'),null,true)
     ])}
@@ -6307,7 +6359,7 @@ function renderDashboard(){
         <div class="sh-k">Today</div>
         <div class="sh-n">${todayPct}<small>%</small></div>
         <div class="sh-m">${escapeHtml(leftCount && nextItem ? nextUpLine(nextItem) : leftMsg)}</div>
-        <div class="sh-stats">${(()=>{ const rs = reviewStreakDays(); const risk = hour>=18 && !todayReview; return risk && rs ? `<span class="risk" onclick="openDailyReviewEditor('${_today}')">Review tonight to keep your ${rs}-day streak</span>` : `<span>${rs}-day review streak</span>`; })()}<span>${perfectStreak} perfect day${perfectStreak===1?'':'s'}</span><span>${week.pct}% this week</span></div>
+        <div class="sh-stats">${reviewOffOn() ? '' : (()=>{ const rs = reviewStreakDays(); const risk = hour>=18 && !todayReview; return risk && rs ? `<span class="risk" onclick="openDailyReviewEditor('${_today}')">Review tonight to keep your ${rs}-day streak</span>` : `<span>${rs}-day review streak</span>`; })()}<span>${perfectStreak} perfect day${perfectStreak===1?'':'s'}</span><span>${week.pct}% this week</span></div>
       </div>
     </section>
     ${bfTodayHtml()}
@@ -6326,7 +6378,8 @@ function renderDashboard(){
     </div>
     ${focusNote && !dashDismissed('focusnote') ? `<div class="dz-notice">${dashX('focusnote')}${focusNote}</div>` : ''}
     ${dashWrap('plan', sundayPlanCardHtml())}
-    ${((hour>=19 || (routineTotal && leftCount===0)) && !((state.eodDismissed||{})[_today])) ? `<section class="eod" data-hold="openDailyReviewEditor('${_today}')">
+    ${holidayDashHtml()}
+    ${(!reviewOffOn() && (hour>=19 || (routineTotal && leftCount===0)) && !((state.eodDismissed||{})[_today])) ? `<section class="eod" data-hold="openDailyReviewEditor('${_today}')">
       <div class="eod-h"><span>End of day summary</span><button type="button" aria-label="Dismiss" onclick="event.stopPropagation();dismissEod('${_today}')" style="margin-left:auto;margin-right:8px;background:none;border:0;color:var(--text-3);font-size:20px;line-height:1;padding:4px 8px;cursor:pointer">✕</button>${todayReview?`<span class="eod-r">${todayReview.rating?todayReview.rating+'/10':'Reviewed'}</span>`:''}</div>
       ${daySummaryHtml(_today, {short:true})}
       <button type="button" class="eod-btn" onclick="openDailyReviewEditor('${_today}')">${todayReview?'Open your review':'Do your daily review'}</button>
@@ -6393,7 +6446,7 @@ function renderDashboard(){
           </div>
         </div>`, false)}
       ${xcard('roadmap','Roadmap','Your plan at a glance', null, stripSectionLabel(renderDashboardRoadmapCard()), false)}
-      ${xcard('review','Daily review',
+      ${reviewOffOn() ? '' : xcard('review','Daily review',
         todayReview ? ('Saved'+(todayReview.rating?', '+todayReview.rating+'/10':'')) : 'Not added yet', null,
         stripSectionLabel(renderDailyReviewCard()), false)}
       <div class="card"><div class="row" onclick="openPreviousDays()"><div class="row-text row-title">Previous days</div><div class="chevron">›</div></div></div>
@@ -10350,7 +10403,7 @@ function renderSettingsPanel(){
     ${gmSettingsHtml()}
     <div class="card" style="margin-top:8px"><div class="row" onclick="openCustomiseHub()"><div class="row-text"><div class="row-title">Customise everything</div><div class="row-sub">Edit lists, labels, cards, times and raw data</div></div><div class="chevron">›</div></div></div>
     <div class="card" style="margin-top:8px"><div class="row" onclick="openDayOffSheet()"><div class="row-text"><div class="row-title">🌴 Day Off</div><div class="row-sub">${activeDayOff() ? 'On right now. Tap to manage' : (daysOffList().length ? daysOffList().length+' scheduled' : 'Pause routines and tasks for a period')}</div></div><div class="chevron">›</div></div><div class="row" onclick="openAIReviewSheet()"><div class="row-text"><div class="row-title">✨ Review with ChatGPT</div><div class="row-sub">Copy a brief of your app data for ChatGPT</div></div><div class="chevron">›</div></div></div>
-    <div class="card" style="margin-top:8px">${setToggleRow("📝 Today's List only", listOnlyOn() ? "On. The routine stays empty unless you make a Today's List for that day" : "Off. Hide the routine on days you haven't made a Today's List", listOnlyOn(), 'toggleListOnly()')}</div>
+    <div class="card" style="margin-top:8px">${setToggleRow("📝 Today's List only", listOnlyOn() ? "On. The routine stays empty unless you make a Today's List for that day" : "Off. Hide the routine on days you haven't made a Today's List", listOnlyOn(), 'toggleListOnly()')}${setToggleRow('📝 Daily review', reviewOffOn() ? 'Off. No review card, prompts or 8pm review nudge' : 'On. Turn off to hide the daily review everywhere', !reviewOffOn(), 'toggleReviewOff()')}</div>
     <div class="card" style="margin-top:8px"><div class="row" onclick="setFocusMode(!focusMode)"><div class="row-text"><div class="row-title">One routine at a time</div><div class="row-sub">${focusMode ? 'On. The dashboard shows just your current task, then the next one after you tick it' : 'Off. Show only the current task instead of the whole routine'}</div></div><button class="toggle ${focusMode?'on':''}" type="button" aria-pressed="${focusMode}" aria-label="One routine at a time"><div class="knob"></div></button></div></div>
     <div class="card" style="margin-top:8px"><div class="row" onclick="openWatchShortcutSheet()"><div class="row-text"><div class="row-title">⌚ New Apple Watch shortcut</div><div class="row-sub">Say what you want on your watch and Claude gives you the steps</div></div><div class="chevron">›</div></div></div>
     ${renderProfilesCard()}
@@ -16735,6 +16788,7 @@ function actTiles(){
     {k:'timeline', size:'hero'},
     {k:'life',  size:'m', name:'Life Focus', stat: lf ? escapeHtml(lf.name)+left(lf) : 'None active'},
     {k:'ecom',  size:'m', name:'Ecommerce Focus', stat: ef ? escapeHtml(ef.name)+left(ef) : 'None active'},
+    {k:'holiday', size:'w', name:'Holiday Checklist', stat: hlStat(), pct: hlS().items.length ? hlS().items.filter(i=>i.done).length/hlS().items.length*100 : null},
     {k:'today', size:'tall', name:"Today's List", stat: tlItems.length ? tlDone+' of '+tlItems.length+' done' : 'Nothing planned', pct: tlItems.length ? tlDone/tlItems.length*100 : null},
     {k:'remind',size:'w', name:'Reminders', stat: openRem+' open'},
     {k:'goals', size:'s2', name:'Goals', stat: goals.length ? goalsDone+' of '+goals.length+' done' : 'No goals yet'},
@@ -16754,6 +16808,7 @@ function actTiles(){
   ];
 }
 function actTileHtml(t){
+  if(t.k==='review' && reviewOffOn()) return '';
   const o = uiCardOverride(t.k); if(o.hidden) return '';
   const name = o.name ? escapeHtml(o.name) : t.name;
   if(t.size==='hero') return `<button type="button" class="ac-t ac-hero" data-drag="${t.k}" onclick="openActivity('timeline')">
@@ -23364,7 +23419,8 @@ function tlpClose(){ const b = document.getElementById('tlpBd'); if(b) b.remove(
     let h = '<div class="easy-tile">';
     if(left) h += `<button type="button" class="easy-all" onclick="easyDidAll()">✅ I did all this</button><div class="easy-sub">Ticks the ${left} task${left===1?'':'s'} left in your ${escapeHtml((p&&p.label)||'')} routine</div>`;
     else h += `<div class="easy-done">✅ Routine done</div>`;
-    if(rev && (rev.rating || rev.wentWell || rev.tomorrowFocus) && !window.__eqEdit){
+    if(reviewOffOn()){ /* daily review is off */ }
+    else if(rev && (rev.rating || rev.wentWell || rev.tomorrowFocus) && !window.__eqEdit){
       h += `<div class="easy-sec easy-rv" onclick="window.__eqEdit=true;render()">
         <div class="easy-rv-top"><span class="easy-rv-h">Today's review</span><span class="easy-score">⭐ ${rev.rating||'–'}/10</span></div>
         ${rev.wentWell?`<div class="easy-line"><span>How it went</span>${escapeHtml(rev.wentWell)}</div>`:''}
