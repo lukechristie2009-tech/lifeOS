@@ -4750,20 +4750,25 @@ function hlRowHtml(i, withX){
   return `<div class="row"><div class="checkbox ${i.done?'checked':''}" onclick="hlToggleItem('${i.id}')" style="cursor:pointer">${i.done?'✓':''}</div><div class="row-text" onclick="hlToggleItem('${i.id}')" style="cursor:pointer"><div class="row-title ${i.done?'done':''}">${escapeHtml(i.title)}</div></div>${withX?`<button type="button" aria-label="Delete" onclick="hlRemove('${i.id}')" style="background:none;border:0;color:var(--text-3);font-size:18px;padding:4px 8px;cursor:pointer">✕</button>`:''}</div>`;
 }
 function hlDashToggle(){ dashOpen.holiday = !isDashOpen('holiday', true); try{ localStorage.setItem('lifeos-dash-open', JSON.stringify(dashOpen)); }catch(e){} render(); }
+function hlPhase(t){ const d = todayISO(); if(t.start && d < t.start) return 'soon'; if(t.end && d > t.end) return 'past'; return 'now'; }
+function hlDates(t){ if(!t.start && !t.end) return 'No dates · always shows'; return (t.start?fmtShortDate(t.start):'…')+' – '+(t.end?fmtShortDate(t.end):'…'); }
+function hlSetDate(which){ const el = document.getElementById(which==='start'?'hlStart':'hlEnd'); const t = hlTrip(); t[which] = (el && el.value) || ''; hlRefresh(); }
 function hlListBadge(t){ return t.listDone ? '✓ Finished' : '✏️ Unfinished'; }
 function openHolidayList(){
   const h = hlS(), t = hlTrip(), mine = hlTripItems(t.id), open = mine.filter(i=>!i.done), done = mine.filter(i=>i.done);
   const chips = h.trips.map(x=>{ const xi = hlTripItems(x.id), xo = xi.filter(i=>!i.done).length;
-    return `<button type="button" class="chip ${x.id===t.id?'active':''}" onclick="hlPickTrip('${x.id}')">${escapeHtml(x.name)}${xi.length?` · ${xo}`:''}${x.listDone?' ✓':''}</button>`; }).join('');
+    return `<button type="button" class="chip ${x.id===t.id?'active':''}" onclick="hlPickTrip('${x.id}')">${escapeHtml(x.name)}${xi.length?` · ${xo}`:''}${x.listDone?' ✓':''}${hlPhase(x)==='now' && (x.start||x.end) ?' · now':''}</button>`; }).join('');
   openSheet(`<div id="hlSheet">
     <div class="sheet-header"><span></span><h2>🏖️ Holiday Checklist</h2><button class="sheet-btn bold" onclick="closeSheet()">Done</button></div>
     <div class="sheet-body">
-      <div class="card">${setToggleRow('Show on Dashboard', h.on ? 'On. Everything not done stays on the Dashboard until you tick it' : 'Off. Adding something turns it on', h.on, 'hlToggleOn()')}</div>
+      <div class="card">${setToggleRow('Show on Dashboard', h.on ? 'On. While a holiday is on, everything not done stays on the Dashboard until you tick it' : 'Off. Adding something turns it on', h.on, 'hlToggleOn()')}</div>
       <div class="section-label">Holidays</div>
       <div class="chip-row">${chips}</div>
       <div class="field" style="margin-top:10px;display:flex;gap:8px"><input type="text" id="hlTripNew" placeholder="New holiday, e.g. Queenstown" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();hlNewTrip();}"><button type="button" class="btn-secondary" style="width:auto;padding:0 16px" onclick="hlNewTrip()">＋ Add</button></div>
       <div class="section-label">${escapeHtml(t.name)}</div>
       <div class="field"><input type="text" id="hlTripName" value="${escapeHtml(t.name)}" placeholder="Holiday name" onchange="hlRenameTrip()" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}"></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><div class="field" style="flex:1;min-width:0;margin:0"><label>Starts</label><input type="date" id="hlStart" value="${t.start||''}" onchange="hlSetDate('start')"></div><div class="field" style="flex:1;min-width:0;margin:0"><label>Ends</label><input type="date" id="hlEnd" value="${t.end||''}" onchange="hlSetDate('end')"></div></div>
+      <div class="hint">${(t.start||t.end) ? ({now:'On now, so its items show on the Dashboard.', soon:'Coming up. Its items show on the Dashboard from '+fmtShortDate(t.start)+'.', past:'Finished '+fmtShortDate(t.end)+'. Its items no longer show on the Dashboard.'})[hlPhase(t)] : 'No dates set, so its items always show on the Dashboard.'}</div>
       <div class="segmented" style="margin:10px 0 4px"><button type="button" class="seg-btn ${t.listDone?'':'active'}" onclick="hlSetListDone(false)">✏️ Unfinished</button><button type="button" class="seg-btn ${t.listDone?'active':''}" onclick="hlSetListDone(true)">✓ Finished</button></div>
       <div class="hint">${t.listDone ? 'This list is finished. You can still add more any time.' : 'Still adding to this list. Add more whenever you think of something.'}</div>
       <div class="field" style="margin-top:12px;display:flex;gap:8px"><input type="text" id="hlNew" placeholder="Add to ${escapeHtml(t.name)}" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();hlAdd();}"><button type="button" class="btn-primary" style="width:auto;padding:0 18px" onclick="hlAdd()">Add</button></div>
@@ -4775,11 +4780,13 @@ function openHolidayList(){
 function holidayDashHtml(){
   try{
     const h = hlS(); if(!h.on) return '';
-    const open = h.items.filter(i=>!i.done); if(!open.length) return '';
-    const n = h.items.length, d = n - open.length;
-    const groups = h.trips.map(t=>({t, o:open.filter(i=>i.hid===t.id)})).filter(g=>g.o.length);
-    const multi = h.trips.length > 1;
-    const body = groups.map(g=>(multi ? `<div style="padding:10px 14px 2px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-3);cursor:pointer" onclick="hlS().cur='${g.t.id}';openHolidayList()">${escapeHtml(g.t.name)} · ${hlListBadge(g.t)}</div>` : '') + g.o.map(i=>hlRowHtml(i,false)).join('')).join('');
+    const live = h.trips.filter(t=>hlPhase(t)==='now'), liveIds = live.map(t=>t.id);
+    const all = h.items.filter(i=>liveIds.includes(i.hid));
+    const open = all.filter(i=>!i.done); if(!open.length) return '';
+    const n = all.length, d = n - open.length;
+    const groups = live.map(t=>({t, o:open.filter(i=>i.hid===t.id)})).filter(g=>g.o.length);
+    const multi = live.length > 1;
+    const body = groups.map(g=>(multi || h.trips.length > 1 ? `<div style="padding:10px 14px 2px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-3);cursor:pointer" onclick="hlS().cur='${g.t.id}';openHolidayList()">${escapeHtml(g.t.name)} · ${hlListBadge(g.t)}</div>` : '') + g.o.map(i=>hlRowHtml(i,false)).join('')).join('');
     const isOpen = isDashOpen('holiday', true);
     return `<div class="dz-sec-head"><h2 style="cursor:pointer" onclick="hlDashToggle()">🏖️ Holiday Checklist</h2><span style="display:flex;align-items:center;gap:4px"><button class="show-times-btn" onclick="openHolidayList()">${d} of ${n} done</button><button type="button" aria-label="${isOpen?'Collapse':'Expand'} Holiday Checklist" aria-expanded="${isOpen}" onclick="hlDashToggle()" style="background:none;border:0;color:var(--text-2);font-size:20px;line-height:1;padding:4px 8px;cursor:pointer;transition:transform .2s;transform:rotate(${isOpen?90:0}deg)">›</button></span></div>
       ${isOpen ? `<div class="card" style="margin:0 var(--gap,16px) 6px">${body}</div>` : ''}`;
