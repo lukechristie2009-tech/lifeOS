@@ -10454,6 +10454,7 @@ function setGroupColumns(sc){
 function renderSettingsPanel(){
   const S = {};
   S.general = `
+    ${typeof stCardHtml==='function' ? stCardHtml() : ''}
     ${gmSettingsHtml()}
     <div class="card" style="margin-top:8px"><div class="row" onclick="openCustomiseHub()"><div class="row-text"><div class="row-title">Customise everything</div><div class="row-sub">Edit lists, labels, cards, times and raw data</div></div><div class="chevron">›</div></div></div>
     <div class="card" style="margin-top:8px"><div class="row" onclick="openDayOffSheet()"><div class="row-text"><div class="row-title">🌴 Day Off</div><div class="row-sub">${activeDayOff() ? 'On right now. Tap to manage' : (daysOffList().length ? daysOffList().length+' scheduled' : 'Pause routines and tasks for a period')}</div></div><div class="chevron">›</div></div><div class="row" onclick="openAIReviewSheet()"><div class="row-text"><div class="row-title">✨ Review with ChatGPT</div><div class="row-sub">Copy a brief of your app data for ChatGPT</div></div><div class="chevron">›</div></div></div>
@@ -23580,4 +23581,145 @@ function tlpClose(){ const b = document.getElementById('tlpBd'); if(b) b.remove(
 })();
 </script>
 
+<script id="lifeos-set-a-setting">
+/* ---------- Set a setting (25 Dec 2026) ----------
+   state.settingTimers: [{id, key, val, time:'HH:MM', repeat:'daily'|'once', date, made, ran}]
+   Sets the value (never just flips it), so running it twice or on two devices is harmless.
+   Runs while LifeOS is open; anything missed is applied, oldest first, on the next open. */
+(function(){
+  const sw = (key, label, get, flip, onOnly)=>({key, label, onOnly,
+    get: ()=>!!get(), set: v=>{ if(!!get()!==!!v) flip(!!v); }});
+  const push = (k, label)=>sw('push_'+k, label+' notification', ()=>pnCfg()[k], v=>pnSet(k, v));
+  const SETTINGS = ()=>[
+    ['General', [
+      sw('listOnly', "Today's List only", ()=>listOnlyOn(), ()=>toggleListOnly()),
+      sw('focusMode', 'One routine at a time', ()=>focusMode, v=>setFocusMode(v)),
+      sw('xp', 'XP and levels', ()=>gmOn(), ()=>gmToggle()),
+      sw('holiday', 'Holiday Checklist on Dashboard', ()=>hlS().on, ()=>hlToggleOn()),
+      sw('tlPopup', "Today's List pop-up", ()=>tlpOn(), ()=>tlpToggle())
+    ]],
+    ['Display', [
+      sw('dark', 'Dark mode', ()=>state.theme==='dark', v=>setThemeMode(v?'dark':'light')),
+      {key:'design', label:'Design', options: DESIGNS.map(d=>[d.id, d.name]), get: ()=>state.design, set: v=>{ if(state.design!==v) setDesign(v); }},
+      sw('anim', 'Animations', ()=>!state.animOff, ()=>fxToggle()),
+      sw('decode', 'Text decodes in', ()=>!state.fxNoDecode, ()=>fxSetDecode()),
+      sw('bgMove', 'Moving background', ()=>bgCfg().move, v=>bgSet('move', v)),
+      sw('actClassic', 'Classic Activities layout', ()=>actClassic(), ()=>actToggleLayout())
+    ]],
+    ['Routine & tasks', [
+      sw('classic', 'Classic routine', ()=>classicOn(), ()=>classicToggle()),
+      sw('enforce', "Require each task's checks", ()=>reqRules().enforce, ()=>toggleReqEnforce()),
+      sw('rtInside', 'Dashboard tiles show task details', ()=>rtInsideOn(), ()=>rtToggleInside()),
+      sw('tickAll', 'Ticking a task ticks its steps', ()=>tickAllOn(), ()=>tickAllToggle()),
+      sw('tickAsk', 'Ask before ticking everything', ()=>tickAllAskOn(), ()=>tickAllAskToggle())
+    ]],
+    ['Tick-off', [
+      sw('tickOff', 'Quick tick-off', ()=>!state.tickOffOff, ()=>ciToggleOn()),
+      sw('ciSteps', 'Tick-off ticks steps too', ()=>ciTickReqsOn(), ()=>ciToggleTickReqs()),
+      sw('ciInside', 'Tick-off shows task details', ()=>ciInsideOn(), ()=>ciToggleInside()),
+      sw('ciLog', 'Log calories and times in tick-off', ()=>ciLogOn(), ()=>ciToggleLog()),
+      sw('catchUp', 'Open catch-up by itself', ()=>!state.cuAutoOff, ()=>cuToggleAuto()),
+      sw('lockFinish', 'Lock catch-up Finish', ()=>cuBuiltin('a').lock && cuBuiltin('b').lock, ()=>cuToggleLockBuiltins())
+    ]],
+    ['Alerts', [
+      sw('briefing', "Today's briefing", ()=>bfOn(), ()=>bfToggle()),
+      sw('bfRems', 'Reminders in briefing', ()=>bfRemsOn(), ()=>bfRemsToggle()),
+      sw('major', 'Major task reminder', ()=>mjRemindOn(), ()=>mjToggleRemind()),
+      sw('missedPop', 'Missed reminder pop-ups', ()=>!state.missedAlertsOff, ()=>missedToggle()),
+      push('morning','Morning briefing'), push('gym','Gym'), push('tick','Tick off'), push('evening','Daily review'),
+      push('quote','Daily quote'), push('focus','Focus ending'), push('missed','Missed task'), push('rem','Timed reminder')
+    ]],
+    ['Workout', [
+      sw('restBeep', 'Beep when rest is over', ()=>wkS().cfg.sound, v=>wkSetCfg('sound', v)),
+      sw('gymTick', 'Tick Gym off when I finish', ()=>wkS().cfg.autoTick, v=>wkSetCfg('autoTick', v))
+    ]],
+    /* switching these off takes a long hold, so a timer may only switch them on */
+    ['Guards (on only)', [
+      sw('nag', 'Nag until done', ()=>nagGet().on, ()=>nagSet({on:true}), true),
+      ...['routine','lock','flag','scope'].map(k=>sw('cg_'+k, {routine:'Claude: no routine/review', lock:'Claude: no ticking', flag:'Flag Claude ticks', scope:'Claude: structure only'}[k], ()=>cgGet()[k], ()=>cgSet(k, true), true))
+    ]]
+  ];
+  const find = key=>{ for(const [,list] of SETTINGS()){ const s = list.find(x=>x.key===key); if(s) return s; } return null; };
+  const timers = ()=>Array.isArray(state && state.settingTimers) ? state.settingTimers : [];
+  const valText = (s, v)=>s.options ? ((s.options.find(o=>o[0]===v)||[])[1] || v) : (v ? 'On' : 'Off');
+
+  /* the latest moment this timer was due, or 0 if not due yet */
+  function dueAt(t, now){
+    const [h,m] = t.time.split(':').map(Number);
+    if(t.repeat==='once'){ const d = new Date(t.date+'T00:00:00'); d.setHours(h,m,0,0); return d.getTime()<=now ? d.getTime() : 0; }
+    const d = new Date(now); d.setHours(h,m,0,0); if(d.getTime()>now) d.setDate(d.getDate()-1);
+    return d.getTime();
+  }
+  window.stRun = function(){
+    if(!state || document.hidden || !timers().length) return;
+    const bd = document.getElementById('sheetBackdrop');
+    if(bd && bd.classList.contains('open')) return; // wait, so a timer never wipes what you're typing
+    const now = Date.now();
+    const due = timers().map(t=>({t, at:dueAt(t, now)})).filter(x=>x.at && x.at > (x.t.ran||x.t.made||0)).sort((a,b)=>a.at-b.at);
+    if(!due.length) return;
+    const done = [];
+    due.forEach(({t, at})=>{
+      const s = find(t.key);
+      t.ran = at;
+      if(!s || (s.onOnly && !t.val)) return;
+      try{ s.set(t.val); done.push(s.label+': '+valText(s, t.val)); }catch(e){ console.error('set a setting', t.key, e); }
+    });
+    const spent = new Set(due.filter(x=>x.t.repeat==='once').map(x=>x.t.id));
+    state.settingTimers = timers().filter(t=>!spent.has(t.id));
+    saveState(); render();
+    if(done.length) toast('⏰ '+done.join(' · '));
+  };
+
+  window.stCardHtml = function(){
+    const n = timers().length;
+    return `<div class="card" style="margin-top:8px"><div class="row" style="cursor:pointer" onclick="stOpen()"><div class="row-text"><div class="row-title">⏰ Set a setting</div><div class="row-sub">${n ? n+' timed change'+(n===1?'':'s')+' set up' : 'Switch any setting on or off at a time you pick'}</div></div><div class="chevron">›</div></div></div>`;
+  };
+
+  let pick = 'listOnly';
+  window.stPick = function(k){ pick = k; stFillValues(); };
+  function stFillValues(){
+    const s = find(pick), el = document.getElementById('stVal'); if(!s || !el) return;
+    const opts = s.options || (s.onOnly ? [['1','On']] : [['1','On'],['0','Off']]);
+    el.innerHTML = opts.map(([v,l])=>`<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join('');
+  }
+  window.stRepeat = function(v){ const f = document.getElementById('stDateField'); if(f) f.style.display = v==='once' ? '' : 'none'; };
+  window.stOpen = function(){
+    const list = timers().slice().sort((a,b)=>a.time.localeCompare(b.time)).map(t=>{
+      const s = find(t.key); if(!s) return '';
+      const when = fmtClockTime(t.time)+(t.repeat==='once' ? ' on '+new Date(t.date+'T00:00:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}) : ', every day');
+      return `<div class="row"><div class="row-text"><div class="row-title">${escapeHtml(s.label)} → ${escapeHtml(valText(s, t.val))}</div><div class="row-sub">${when}</div></div><button type="button" class="sheet-btn" style="color:var(--red)" aria-label="Remove" onclick="stRemove('${t.id}')">✕</button></div>`;
+    }).join('');
+    openSheet(`
+      <div class="sheet-header"><button class="sheet-btn" onclick="closeSheet()">Close</button><h2>Set a setting</h2><span></span></div>
+      <div class="sheet-body">
+        ${list ? `<div class="card">${list}</div>` : ''}
+        <div class="field"><label>Setting</label><select id="stKey" onchange="stPick(this.value)">${SETTINGS().map(([g,l])=>`<optgroup label="${escapeHtml(g)}">${l.map(s=>`<option value="${s.key}" ${s.key===pick?'selected':''}>${escapeHtml(s.label)}</option>`).join('')}</optgroup>`).join('')}</select></div>
+        <div class="field"><label>Change it to</label><select id="stVal"></select></div>
+        <div class="field"><label>At</label><input type="time" id="stTime"></div>
+        <div class="field"><label>Repeat</label><select id="stRep" onchange="stRepeat(this.value)"><option value="daily">Every day</option><option value="once">Just once</option></select></div>
+        <div class="field" id="stDateField" style="display:none"><label>Date</label><input type="date" id="stDate" value="${todayISO()}" min="${todayISO()}"></div>
+        <button type="button" class="btn-primary" style="width:100%" onclick="stAdd()">Add</button>
+        <p style="color:var(--text-3);font-size:13px;line-height:1.45">Changes happen while LifeOS is open. If it was closed at that time, they happen the next time you open it.</p>
+      </div>`);
+    stFillValues();
+  };
+  window.stAdd = function(){
+    const s = find(pick), val = document.getElementById('stVal').value, time = document.getElementById('stTime').value;
+    const repeat = document.getElementById('stRep').value, date = document.getElementById('stDate').value;
+    if(!time){ toast('Pick a time first'); return; }
+    const t = {id:uid(), key:pick, val: s.options ? val : val==='1', time, repeat, made:Date.now()};
+    if(repeat==='once'){
+      if(!date || new Date(date+'T'+time+':00').getTime() <= Date.now()){ toast('That time has already passed'); return; }
+      t.date = date;
+    }
+    state.settingTimers = timers().concat(t);
+    sheetDirty = false; saveState(); render(); stOpen(); toast('Set for '+fmtClockTime(time));
+  };
+  window.stRemove = function(id){ state.settingTimers = timers().filter(t=>t.id!==id); saveState(); render(); stOpen(); };
+
+  setInterval(stRun, 10000);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) setTimeout(stRun, 4000); }); // let sync pull first
+  setTimeout(stRun, 6000);
+})();
+</script>
 </body></html>
